@@ -12,9 +12,7 @@ interface NoteWorkspacesValue {
   workspaces: NoteWorkspaceRow[]
   active: NoteWorkspaceRow[]
   selectedId: string
-  inline: boolean
   select: (id: string) => Promise<void>
-  setInline: (inline: boolean) => Promise<void>
   ready: boolean
 }
 
@@ -36,17 +34,14 @@ export function useNoteWorkspaceState(pages: PageRow[]) {
     const db = activeDatabase()
     return db && userId ? (await db.workspaces.toArray()).filter((row) => !row.purgedAt).sort(workspaceOrder) : []
   }, [userId])
-  const preferences = useLiveQuery(async () => {
+  const selectedPreference = useLiveQuery(async () => {
     const db = activeDatabase()
-    if (!db || !userId) return { inline: false, selected: '' }
-    const [inline, selected] = await Promise.all([
-      readMeta(db, 'workspaces:inline', false), readMeta(db, 'workspaces:selected', ''),
-    ])
-    return { inline, selected }
+    if (!db || !userId) return ''
+    return readMeta(db, 'workspaces:selected', '')
   }, [userId])
   const active = useMemo(() => workspaces?.filter((row) => !row.deletedAt) ?? [], [workspaces])
   const owningId = pages.find((page) => page.id === pageId)?.workspaceId
-  const selectedId = [owningId, workspaceId, preferences?.selected].find((id) => active.some((row) => row.id === id)) ?? active[0]?.id ?? ''
+  const selectedId = [owningId, workspaceId, selectedPreference].find((id) => active.some((row) => row.id === id)) ?? active[0]?.id ?? ''
 
   useLayoutEffect(() => {
     if (pageId && owningId === selectedId) syncPageWorkspace(pageId, selectedId)
@@ -69,13 +64,9 @@ export function useNoteWorkspaceState(pages: PageRow[]) {
     await writeMeta(db, 'workspaces:selected', id)
     open(destination?.id ?? null, { workspaceId: id })
   }, [active, pages, open])
-  const setInline = useCallback(async (inline: boolean) => {
-    const db = activeDatabase()
-    if (db) await writeMeta(db, 'workspaces:inline', inline)
-  }, [])
   return {
-    workspaces: workspaces ?? [], active, selectedId, inline: preferences?.inline ?? false,
-    select, setInline,
-    ready: workspaces !== undefined && preferences !== undefined,
+    workspaces: workspaces ?? [], active, selectedId,
+    select,
+    ready: workspaces !== undefined && selectedPreference !== undefined,
   }
 }

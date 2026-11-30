@@ -55,7 +55,7 @@ const WELCOME_BODY: Block[] = [
   { title: 'Spaces' },
   'Spaces keep separate collections of notes, such as Work and Personal, in one account. You start with one space called "Pages". You can modify, rearrange and create new spaces in Settings.',
   null,
-  'Once you have more than one space, use the space name at the top of the sidebar to switch between them. To see them together, turn on "Show all spaces simultaneously" in Settings. You can then drag a page onto another space to move it and its subpages there.',
+  'Once you have more than one space, use the tabs at the top of the sidebar to switch between them, or drag a page onto another space tab to move it and its subpages there.',
   ...BREAK,
   { title: 'Offline Support' },
   'Jottr was built from the ground up for offline support. Behind the scenes Jottr is always saving your pages locally on your device first and then syncing to the server when possible (so that it can keep your notes in sync across multiple devices).',

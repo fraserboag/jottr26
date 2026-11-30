@@ -49,7 +49,7 @@ export function CommandPalette({ pages, page, trashedPages, onOpen, onOpenView, 
   onEmptyTrash: () => void
   onClose: () => void
 }) {
-  const { active: spaces, selectedId, select, inline, setInline } = useNoteWorkspaces()
+  const { active: spaces, selectedId, select } = useNoteWorkspaces()
   const restore = useRestoreTrashedPage()
   const theme = useTheme()
   const [choosingTheme, setChoosingTheme] = useState(false)
@@ -113,7 +113,7 @@ export function CommandPalette({ pages, page, trashedPages, onOpen, onOpenView, 
     return () => subscription.unsubscribe()
   }, [])
 
-  const commands = useMemo(() => mode === 'commands' && searchQuery ? filterCommands(paletteCommands(page, spaceName, { trashCount: trashedPages.length, inline, lastDeleted }), searchQuery).slice(0, MAX_RESULTS) : [], [page, spaceName, trashedPages.length, inline, lastDeleted, searchQuery, mode])
+  const commands = useMemo(() => mode === 'commands' && searchQuery ? filterCommands(paletteCommands(page, spaceName, { trashCount: trashedPages.length, lastDeleted }), searchQuery).slice(0, MAX_RESULTS) : [], [page, spaceName, trashedPages.length, lastDeleted, searchQuery, mode])
   const hits = useMemo(() => mode === 'notes' ? searchWorkspace(pages, spaces, searchQuery, texts, edited, MAX_RESULTS) : [], [pages, spaces, searchQuery, texts, edited, mode])
   const rows: PaletteRow[] = (choosingTheme ? THEMES
     .filter((option) => option.label.toLowerCase().includes(searchQuery.toLowerCase()))
@@ -219,10 +219,6 @@ export function CommandPalette({ pages, page, trashedPages, onOpen, onOpenView, 
         case 'empty-trash':
           close()
           onEmptyTrash()
-          break
-        case 'toggle-spaces':
-          await setInline(!inline)
-          close()
           break
         case 'restore-last-deleted':
           if (lastDeleted && await restore(lastDeleted)) close()

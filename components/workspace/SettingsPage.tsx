@@ -19,7 +19,6 @@ const THEMES: { value: Theme; label: string }[] = [
   { value: 'light', label: 'Light' },
   { value: 'dark', label: 'Dark' },
 ]
-const INLINE_OPTIONS = [{ value: 'on', label: 'On' }, { value: 'off', label: 'Off' }] as const
 
 /** The build as MMDDHHMM, in this device's time. */
 function buildStamp() {
@@ -72,7 +71,6 @@ export function SettingsBar() {
  *  where the body would be. */
 export function SettingsPage() {
   const { session } = useWorkspace()
-  const { inline, setInline } = useNoteWorkspaces()
   const retrySync = useRetrySync()
 
   return (
@@ -88,9 +86,6 @@ export function SettingsPage() {
         </Row>
         <Row label="Theme">
           <ThemeSwitch />
-        </Row>
-        <Row label="Show all spaces simultaneously">
-          <SegmentedControl label="Show all spaces simultaneously" value={inline ? 'on' : 'off'} options={INLINE_OPTIONS} onChange={(value) => void setInline(value === 'on')} />
         </Row>
         <RestoreWelcomeSetting />
       </ul>

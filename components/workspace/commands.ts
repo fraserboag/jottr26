@@ -12,7 +12,7 @@ export function parsePaletteQuery(query: string): { mode: PaletteMode; text: str
 }
 
 export interface PaletteCommand {
-  id: 'new-page' | 'new-subpage' | 'favorite' | 'trash-page' | 'settings' | 'theme' | 'toggle-spaces' | 'trash' | 'empty-trash' | 'restore-last-deleted'
+  id: 'new-page' | 'new-subpage' | 'favorite' | 'trash-page' | 'settings' | 'theme' | 'trash' | 'empty-trash' | 'restore-last-deleted'
   label: string
   icon: IconName
   description?: string
@@ -21,8 +21,8 @@ export interface PaletteCommand {
 
 /** Page actions always refer to the note open behind the palette. */
 export function paletteCommands(page: PageRow | null, spaceName: string, {
-  trashCount = 0, inline = false, lastDeleted = null,
-}: { trashCount?: number; inline?: boolean; lastDeleted?: PageRow | null } = {}): PaletteCommand[] {
+  trashCount = 0, lastDeleted = null,
+}: { trashCount?: number; lastDeleted?: PageRow | null } = {}): PaletteCommand[] {
   const commands: PaletteCommand[] = [{
     id: 'new-page', label: 'Create a new page', icon: 'filePlus',
     description: spaceName, keywords: 'add create new note page',
@@ -40,12 +40,6 @@ export function paletteCommands(page: PageRow | null, spaceName: string, {
   commands.push(
     { id: 'settings', label: 'Open settings', icon: 'settings', keywords: 'settings preferences appearance theme account spaces' },
     { id: 'theme', label: 'Change theme', icon: 'settings', keywords: 'change theme appearance light dark system automatic' },
-    {
-      id: 'toggle-spaces', icon: 'panel',
-      label: inline ? 'Show one space at a time' : 'Show all spaces simultaneously',
-      description: `Show all spaces simultaneously: ${inline ? 'On' : 'Off'}`,
-      keywords: 'toggle show all spaces simultaneously single one multiple workspaces sidebar visibility layout',
-    },
     { id: 'trash', label: 'Open trash', icon: 'trash', keywords: 'trash deleted restore bin' },
   )
   if (lastDeleted) {

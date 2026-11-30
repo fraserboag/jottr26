@@ -1,49 +1,162 @@
 'use client'
 
-import { useEffect, useRef, type KeyboardEvent } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, type DragEvent, type KeyboardEvent } from 'react'
 import { Icon } from '@/components/ui/Icon'
 import { Popover } from '@/components/ui/Popover'
 
 type Space = { id: string; name: string }
 
-export function SpaceSwitcher({ spaces, selectedId, onSelect }: {
+const TAB_GAP = 'gap-1'
+const TAB_BASE = 'shrink-0 cursor-default whitespace-nowrap rounded-md px-2 py-1 text-[13px] font-medium leading-snug transition-colors pointer-coarse:px-2.5 pointer-coarse:py-1.5 pointer-coarse:text-[14.5px]'
+
+export function SpaceSwitcher({
+  spaces,
+  selectedId,
+  onSelect,
+  pageDropTargetId = null,
+  onTabDragOver,
+  onTabDragLeave,
+  onTabDrop,
+}: {
   spaces: Space[]
   selectedId: string
   onSelect: (id: string) => void
+  pageDropTargetId?: string | null
+  onTabDragOver?: (spaceId: string, event: DragEvent<HTMLButtonElement>) => void
+  onTabDragLeave?: (spaceId: string, event: DragEvent<HTMLButtonElement>) => void
+  onTabDrop?: (spaceId: string, event: DragEvent<HTMLButtonElement>) => void
 }) {
+  const containerRef = useRef<HTMLDivElement>(null)
+  const measureRef = useRef<HTMLDivElement>(null)
   const triggerRef = useRef<HTMLButtonElement | null>(null)
+  const tabRefs = useRef<(HTMLButtonElement | null)[]>([])
+  const [collapsed, setCollapsed] = useState(false)
+
   const selectedName = spaces.find((space) => space.id === selectedId)?.name ?? ''
 
+  // Measure the natural width of all horizontal tabs against the sidebar's
+  // available width so the bar collapses to a dropdown whenever they would
+  // overflow, and expands back as soon as there is room.
+  useLayoutEffect(() => {
+    const container = containerRef.current
+    const measure = measureRef.current
+    if (!container || !measure) return
+
+    const update = () => {
+      const available = container.clientWidth
+      if (available <= 0) return
+      const needed = Math.ceil(measure.getBoundingClientRect().width)
+      setCollapsed(needed > available)
+    }
+
+    update()
+
+    if (typeof ResizeObserver === 'undefined') return
+    const observer = new ResizeObserver(update)
+    observer.observe(container)
+    observer.observe(measure)
+    return () => observer.disconnect()
+  }, [spaces])
+
+  const onTabKeyDown = (index: number, event: KeyboardEvent<HTMLButtonElement>) => {
+    let next = index
+    if (event.key === 'ArrowRight') next = (index + 1) % spaces.length
+    else if (event.key === 'ArrowLeft') next = (index - 1 + spaces.length) % spaces.length
+    else if (event.key === 'Home') next = 0
+    else if (event.key === 'End') next = spaces.length - 1
+    else return
+
+    event.preventDefault()
+    const target = spaces[next]
+    if (!target) return
+    tabRefs.current[next]?.focus()
+    if (target.id !== selectedId) onSelect(target.id)
+  }
+
   return (
-    <Popover
-      label="Choose space"
-      className="pointer-coarse:text-[16px]"
-      trigger={({ open, toggle, ref }) => (
-        <button
-          type="button"
-          ref={(node) => { ref(node); triggerRef.current = node }}
-          aria-label={`Choose space: ${selectedName}`}
-          aria-haspopup="menu"
-          aria-expanded={open}
-          onClick={toggle}
-          onKeyDown={(event) => {
-            if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
-              event.preventDefault()
-              if (!open) toggle()
-            }
-          }}
-          className="relative mt-3 mb-1.5 inline-flex max-w-full cursor-default items-center rounded bg-transparent py-0 pl-2 pr-6 text-[11.5px] font-semibold uppercase tracking-wide text-faint hover:text-muted focus-visible:outline-2 focus-visible:outline-accent pointer-coarse:text-[12.5px]"
+    <div ref={containerRef} className="relative min-w-0">
+      {/* Off-flow twin of the tab strip used solely to measure its natural
+          width regardless of whether tabs or the dropdown are currently shown. */}
+      <div aria-hidden="true" className="pointer-events-none invisible absolute inset-x-0 top-0 h-0 overflow-hidden">
+        <div ref={measureRef} className={`inline-flex w-max items-center ${TAB_GAP}`}>
+          {spaces.map((space) => (
+            <span key={space.id} className={TAB_BASE}>
+              {space.name}
+            </span>
+          ))}
+        </div>
+      </div>
+
+      {collapsed ? (
+        <Popover
+          label="Choose space"
+          className="pointer-coarse:text-[16px]"
+          trigger={({ open, toggle, ref }) => (
+            <button
+              type="button"
+              ref={(node) => { ref(node); triggerRef.current = node }}
+              aria-label={`Choose space: ${selectedName}`}
+              aria-haspopup="menu"
+              aria-expanded={open}
+              onClick={toggle}
+              onKeyDown={(event) => {
+                if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+                  event.preventDefault()
+                  if (!open) toggle()
+                }
+              }}
+              className={`${TAB_BASE} inline-flex max-w-full items-center gap-1 text-ink hover:bg-[var(--hover)] focus-visible:outline-2 focus-visible:outline-accent ${
+                open ? 'bg-[var(--selected)]' : ''
+              }`}
+            >
+              <span className="truncate">{selectedName}</span>
+              <Icon name="chevronDown" size={14} className="shrink-0 text-faint" />
+            </button>
+          )}
         >
-          <span className="truncate">{selectedName}</span>
-          <Icon name="chevronDown" size={13} className="pointer-events-none absolute right-1" />
-        </button>
+          {(close) => (
+            <SpaceOptions
+              spaces={spaces}
+              selectedId={selectedId}
+              onSelect={onSelect}
+              close={close}
+              restoreFocus={() => triggerRef.current?.focus({ preventScroll: true })}
+            />
+          )}
+        </Popover>
+      ) : (
+        <div role="tablist" aria-label="Spaces" className={`flex items-center ${TAB_GAP}`}>
+          {spaces.map((space, index) => {
+            const isSelected = space.id === selectedId
+            const isDropTarget = pageDropTargetId === space.id && !isSelected
+            return (
+              <button
+                key={space.id}
+                ref={(node) => { tabRefs.current[index] = node }}
+                type="button"
+                role="tab"
+                aria-selected={isSelected}
+                tabIndex={isSelected ? 0 : -1}
+                onClick={() => { if (!isSelected) onSelect(space.id) }}
+                onKeyDown={(event) => onTabKeyDown(index, event)}
+                onDragOver={(event) => onTabDragOver?.(space.id, event)}
+                onDragLeave={(event) => onTabDragLeave?.(space.id, event)}
+                onDrop={(event) => onTabDrop?.(space.id, event)}
+                className={`${TAB_BASE} focus-visible:outline-2 focus-visible:outline-accent ${
+                  isSelected
+                    ? 'bg-[var(--selected)] text-ink'
+                    : isDropTarget
+                      ? 'bg-[var(--hover)] text-ink ring-1 ring-inset ring-accent'
+                      : 'text-faint hover:bg-[var(--hover)] hover:text-muted'
+                }`}
+              >
+                {space.name}
+              </button>
+            )
+          })}
+        </div>
       )}
-    >
-      {(close) => (
-        <SpaceOptions spaces={spaces} selectedId={selectedId} onSelect={onSelect} close={close}
-          restoreFocus={() => triggerRef.current?.focus({ preventScroll: true })} />
-      )}
-    </Popover>
+    </div>
   )
 }
 

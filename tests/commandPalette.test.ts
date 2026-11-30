@@ -24,7 +24,7 @@ describe('command palette', () => {
 
   it('keeps navigation and creation available without offering actions on a missing note', () => {
     const commands = paletteCommands(null, 'Work')
-    assert.deepEqual(commands.map((command) => command.id), ['new-page', 'settings', 'theme', 'toggle-spaces', 'trash'])
+    assert.deepEqual(commands.map((command) => command.id), ['new-page', 'settings', 'theme', 'trash'])
     assert.equal(commands.find((command) => command.id === 'new-page')?.description, 'Work')
 
     const noteCommands = paletteCommands(page, 'Work')
