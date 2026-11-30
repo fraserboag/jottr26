@@ -7,7 +7,7 @@ import { Popover } from '@/components/ui/Popover'
 type Space = { id: string; name: string }
 
 const TAB_GAP = 'gap-1'
-const TAB_BASE = 'shrink-0 cursor-default whitespace-nowrap rounded-md px-2 py-1 text-[13px] font-medium leading-snug transition-colors pointer-coarse:px-2.5 pointer-coarse:py-1.5 pointer-coarse:text-[14.5px]'
+const TAB_BASE = 'shrink-0 cursor-pointer whitespace-nowrap rounded-md px-2 py-1 text-[13px] font-medium leading-snug transition-colors pointer-coarse:px-2.5 pointer-coarse:py-1.5 pointer-coarse:text-[14.5px]'
 
 export function SpaceSwitcher({
   spaces,
