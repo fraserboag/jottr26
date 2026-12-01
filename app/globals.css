@@ -377,7 +377,7 @@ body {
 /* The page's boxed blocks are lifted off it by the same small shadow as the
    sidebar. The rules below that ring or edge a box keep it alongside theirs.
    Not a table, whose border already draws its edge. */
-.ProseMirror :is(div[data-type="callout"], div[data-type="subpages"] > .subpages-box, pre) {
+.ProseMirror :is(div[data-type="callout"], div[data-type="accordionBody"], div[data-type="subpages"] > .subpages-box, pre) {
   box-shadow: var(--shadow-subtle);
 }
 .ProseMirror div[data-type="callout"] > :first-child {
@@ -387,11 +387,12 @@ body {
   margin-bottom: 0;
 }
 
-/* A subpage list: a title line on the page itself, over a callout's box
-   holding the page's children, one to a line, each with the sidebar's page
-   icon in place of a bullet. It does the sidebar's job, so the box is drawn
-   in the sidebar's colours rather than a callout's: its shade, and its
-   entries in its text. */
+/* A subpage list, laid out like an accordion but not written in: a title
+   line on the page itself, over a callout's box holding the page's
+   children, one to a line, each with the sidebar's page icon in place of a
+   bullet. The spacing is the accordion's, so the two sit alike on a page.
+   It does the sidebar's job, so the box is drawn in the sidebar's colours
+   rather than a callout's: its shade, and its entries in its text. */
 .ProseMirror div[data-type="subpages"] {
   margin: 2px 0 8px;
 }
@@ -581,20 +582,20 @@ body {
 }
 
 /* An accordion: a heading line — ordinary body text, formatted however it is
-   written — with a chevron straight after it, over ordinary page content that
-   folds away. Child combinators throughout, so folding one accordion never
-   reaches into another nested inside it.
+   written — with a chevron straight after it, over a box like a callout's
+   that folds away. Child combinators throughout, so folding one accordion
+   never reaches into another nested in its box.
 
    A grid, with the wrapper ProseMirror writes into taken out of the layout,
-   so the heading, the chevron and the body are its cells: the heading is only
+   so the heading, the chevron and the box are its cells: the heading is only
    as wide as its words, up to the full width, the chevron sits in the next
-   column along, and the body spans the whole row beneath. */
+   column along, and the box spans the whole row beneath. */
 .ProseMirror div[data-type="accordion"] {
   display: grid;
   grid-template-columns: minmax(0, max-content) auto 1fr;
   column-gap: 2px;
   align-items: start;
-  margin: 0;
+  margin: 2px 0 8px;
 }
 .ProseMirror div[data-type="accordion"] > .accordion-content {
   display: contents;
@@ -602,8 +603,8 @@ body {
 .ProseMirror div[data-type="accordion"] > .accordion-content > div[data-type="accordionTitle"] {
   grid-column: 1;
   grid-row: 1;
-  margin: 0;
-  min-height: 1lh;
+  margin: 1px 0;
+  min-height: calc(var(--body-leading) * 1em);
 }
 /* The shaded square on hover is kept tight round the chevron, so the chevron
    sits close to the heading's last word; what it gives up in size it gets
@@ -612,7 +613,7 @@ body {
   position: relative;
   grid-column: 2;
   grid-row: 1;
-  margin-top: calc((1lh - 20px) / 2);
+  margin-top: calc((var(--body-leading) * 1em - 20px) / 2 + 1px);
   display: grid;
   place-items: center;
   width: 20px;
@@ -641,14 +642,40 @@ body {
 .ProseMirror div[data-type="accordion"] > .accordion-content > div[data-type="accordionBody"] {
   grid-column: 1 / -1;
   grid-row: 2;
-  min-width: 0;
 }
 .ProseMirror div[data-type="accordion"][data-open="false"] > .accordion-content > div[data-type="accordionBody"] {
   display: none;
 }
+.ProseMirror div[data-type="accordionBody"] {
+  background: var(--surface-sunken);
+  border-radius: 8px;
+  padding: 20px 22px;
+  margin-top: 6px;
+}
+.ProseMirror div[data-type="accordionBody"] > :first-child {
+  margin-top: 0;
+}
+.ProseMirror div[data-type="accordionBody"] > :last-child {
+  margin-bottom: 0;
+}
+/* As the first line of a list item, the heading sits on the list's leading
+   like any other item's line, so the bullet lines up with it. */
+.ProseMirror li > div[data-type="accordion"] {
+  margin: 0;
+}
+.ProseMirror li > div[data-type="accordion"] > .accordion-content > div[data-type="accordionTitle"] {
+  margin: 0;
+  min-height: 1lh;
+}
+.ProseMirror li > div[data-type="accordion"] > .accordion-toggle {
+  margin-top: calc((1lh - 20px) / 2);
+}
 /* A Title heading's line is taller by the title's scale, so the chevron comes
    down with it to stay centred on the line. */
 .ProseMirror div[data-type="accordion"]:has(> .accordion-content > div[data-type="accordionTitle"][data-title="true"]) > .accordion-toggle {
+  margin-top: calc((var(--body-leading) * var(--title-scale) * 1em - 20px) / 2 + 1px);
+}
+.ProseMirror li > div[data-type="accordion"]:has(> .accordion-content > div[data-type="accordionTitle"][data-title="true"]) > .accordion-toggle {
   margin-top: calc((1lh * var(--title-scale) - 20px) / 2);
 }
 .ProseMirror code {
@@ -870,9 +897,10 @@ body {
   content: attr(data-hint);
 }
 
-/* A box's own shade would hide that tint, so a selected callout is ringed
-   instead, like a subpage list. */
-.ProseMirror.ProseMirror-focused div[data-type="callout"].ProseMirror-selectednode {
+/* A box's own shade would hide that tint, so a selected callout or accordion
+   is ringed instead, like a subpage list. Outranks the rule that rings a box
+   inside another. */
+.ProseMirror.ProseMirror-focused :is(div[data-type="callout"].ProseMirror-selectednode, .ProseMirror-selectednode > .accordion-content > div[data-type="accordionBody"]) {
   box-shadow: 0 0 0 2px var(--accent), var(--shadow-subtle);
 }
 /* A code block too, keeping its own shade and corners rather than the tint. */

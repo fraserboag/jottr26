@@ -276,14 +276,14 @@ function renderAccordion(node: PMNode, ctx: RenderContext): Content {
     parts.push({
       text: runs.length > 0 ? runs : [{ text: 'Title', color: FAINT }],
       ...(isTitleStyle ? { fontSize: 12.5, bold: true, lineHeight: 1.45 } : {}),
-      margin: isTitleStyle ? [0, 6, 0, 3] : [0, 0, 0, 3],
+      margin: [0, 5, 0, 3],
     })
   }
 
   // Always expand accordion content so folded notes are never lost in an archive.
   if (bodyNode && bodyNode.type.name === ACCORDION_BODY) {
     const bodyBlocks = renderChildren(bodyNode, ctx, { trimTrailingBlank: true })
-    parts.push(...bodyBlocks)
+    parts.push(renderBox(bodyBlocks, [0, 0, 0, 6]))
   }
 
   return { stack: parts }
