@@ -6,7 +6,7 @@ import type { PageRow } from './schema'
 /** Each page's flattened text for search, kept in `meta` rather than on its
  *  page row. The sidebar reads every row each time typing pauses, and 8,000
  *  characters a page it never draws made that read a copy of every note. Only
- *  search pickers read these; the command palette watches them while open.
+ *  search pickers read these; the search dialog watches them while open.
  *  Derived from the document and never synced. */
 const PREFIX = 'search:'
 const MOVED = 'searchTextMoved'

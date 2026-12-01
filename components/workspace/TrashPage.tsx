@@ -41,8 +41,7 @@ export function TrashBar({ pages }: { pages: PageRow[] }) {
   )
 }
 
-/** Shared by the Trash view and command palette, with the same page scope. */
-export function EmptyTrashDialog({ pages, onClose }: { pages: PageRow[]; onClose: () => void }) {
+function EmptyTrashDialog({ pages, onClose }: { pages: PageRow[]; onClose: () => void }) {
   return (
     <ConfirmDialog
       title="Empty trash?"
@@ -85,8 +84,7 @@ export function TrashPage({ pages }: { pages: PageRow[] }) {
   )
 }
 
-/** Both restore entry points resolve a deleted space's name in the same way. */
-export function useRestoreTrashedPage() {
+function useRestoreTrashedPage() {
   const { active, workspaces } = useNoteWorkspaces()
   return async (page: PageRow) => {
     const workspace = workspaces.find((row) => row.id === page.workspaceId)

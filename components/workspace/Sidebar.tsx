@@ -23,16 +23,16 @@ export function Sidebar({
   onOpen,
   view,
   onOpenView,
-  onOpenPalette,
-  commandShortcut,
+  onOpenSearch,
+  searchShortcut,
 }: {
   pages: PageRow[]
   openId: string | null
   onOpen: (id: string | null) => void
   view: View | null
   onOpenView: (view: View) => void
-  onOpenPalette: () => void
-  commandShortcut: string
+  onOpenSearch: () => void
+  searchShortcut: string
 }) {
   const { active, selectedId, select } = useNoteWorkspaces()
   const [error, setError] = useState('')
@@ -152,8 +152,8 @@ export function Sidebar({
           icon="search"
           label="Search"
           current={false}
-          onClick={onOpenPalette}
-          shortcut={commandShortcut}
+          onClick={onOpenSearch}
+          shortcut={searchShortcut}
         />
         <SidebarAction
           icon="settings"
@@ -216,7 +216,7 @@ function SidebarAction({
       type="button"
       onClick={onClick}
       aria-current={current ? 'page' : undefined}
-      title={shortcut ? `Search pages and commands (${shortcut})` : undefined}
+      title={shortcut ? `Search notes and spaces (${shortcut})` : undefined}
       aria-keyshortcuts={shortcut ? 'Meta+K Control+K' : undefined}
       aria-haspopup={shortcut ? 'dialog' : undefined}
       // Spaced as the page rows above are, the icon in the same slot. The

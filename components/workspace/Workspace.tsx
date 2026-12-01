@@ -5,7 +5,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Icon } from '@/components/ui/Icon'
 import { LoadingScreen } from '@/components/ui/LoadingScreen'
 import { Breadcrumb } from './Breadcrumb'
-import { CommandPalette } from './CommandPalette'
+import { SearchDialog } from './SearchDialog'
 import { EditorError } from './EditorError'
 import { EmptyState } from './EmptyState'
 import { EnsureFirstPage } from './EnsureFirstPage'
@@ -14,7 +14,7 @@ import { NoteWorkspacesContext, useNoteWorkspaceState } from './NoteWorkspacesCo
 import { SettingsBar, SettingsPage } from './SettingsPage'
 import { Sidebar } from './Sidebar'
 import { StarButton } from './StarButton'
-import { EmptyTrashDialog, TrashBar, TrashPage } from './TrashPage'
+import { TrashBar, TrashPage } from './TrashPage'
 import { useWorkspace } from './WorkspaceProvider'
 import { usePageTrail, useEntryFromAbove } from './pageTrail'
 import { useSidebarDrawer } from './useSidebarDrawer'
@@ -65,20 +65,19 @@ export function Workspace() {
   }, [trashed, activeIds, noteWorkspaces.workspaces, noteWorkspaces.selectedId])
   const { wide, sidebarOpen, setSidebarOpen, afterDrawerShuts } = useSidebarDrawer()
   const { width, dragging, startResize, endResize } = useSidebarResize()
-  const [paletteOpen, setPaletteOpen] = useState(false)
-  const [confirmingEmptyTrash, setConfirmingEmptyTrash] = useState(false)
-  const [commandShortcut] = useState(() => /Mac|iPhone|iPad|iPod/.test(navigator.platform) ? '⌘K' : 'Ctrl K')
+  const [searchOpen, setSearchOpen] = useState(false)
+  const [searchShortcut] = useState(() => /Mac|iPhone|iPad|iPod/.test(navigator.platform) ? '⌘K' : 'Ctrl K')
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.defaultPrevented || event.isComposing || event.keyCode === 229 || event.repeat || event.altKey || event.shiftKey) return
       if (!(event.metaKey || event.ctrlKey) || event.key.toLowerCase() !== 'k') return
       // Leave confirmations and other modal work in control of their keys.
-      if (document.querySelector('dialog[open]:not([data-command-palette]), [role="alertdialog"]')) return
+      if (document.querySelector('dialog[open]:not([data-search-dialog]), [role="alertdialog"]')) return
       event.preventDefault()
       event.stopPropagation()
-      if (document.querySelector('[data-command-palette][aria-busy="true"]')) return
-      setPaletteOpen((open) => !open)
+      if (document.querySelector('[data-search-dialog][aria-busy="true"]')) return
+      setSearchOpen((open) => !open)
     }
     // Capture also works while typing in the editor or another search field.
     window.addEventListener('keydown', onKeyDown, true)
@@ -218,8 +217,8 @@ export function Workspace() {
                 onOpen={openPage}
                 view={view}
                 onOpenView={showView}
-                onOpenPalette={() => setPaletteOpen(true)}
-                commandShortcut={commandShortcut}
+                onOpenSearch={() => setSearchOpen(true)}
+                searchShortcut={searchShortcut}
               />
             </div>
           </div>
@@ -368,19 +367,12 @@ export function Workspace() {
             <EmptyState />
           )}
         </main>
-        {paletteOpen && (
-          <CommandPalette
+        {searchOpen && (
+          <SearchDialog
             pages={activePages}
-            page={page}
-            trashedPages={visibleTrash}
             onOpen={openPage}
-            onOpenView={showView}
-            onEmptyTrash={() => setConfirmingEmptyTrash(true)}
-            onClose={() => setPaletteOpen(false)}
+            onClose={() => setSearchOpen(false)}
           />
-        )}
-        {confirmingEmptyTrash && (
-          <EmptyTrashDialog pages={visibleTrash} onClose={() => setConfirmingEmptyTrash(false)} />
         )}
       </div>
     </PagesContext.Provider>
