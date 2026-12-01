@@ -67,6 +67,8 @@ export function Workspace() {
   const { width, dragging, startResize, endResize } = useSidebarResize()
   const [searchOpen, setSearchOpen] = useState(false)
   const [searchShortcut] = useState(() => /Mac|iPhone|iPad|iPod/.test(navigator.platform) ? '⌘K' : 'Ctrl K')
+  const [exporting, setExporting] = useState(false)
+  const [exportError, setExportError] = useState<{ pageId: string; message: string } | null>(null)
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
@@ -161,6 +163,31 @@ export function Workspace() {
     (next: View) => afterDrawerShuts(() => openView(next)),
     [openView, afterDrawerShuts],
   )
+
+  const exportCurrentPage = useCallback(async (pageId: string) => {
+    if (exporting) return
+    setExporting(true)
+    setExportError(null)
+    try {
+      let exportMod: typeof import('@/lib/export')
+      try {
+        exportMod = await import('@/lib/export')
+      } catch (loadError) {
+        if (!navigator.onLine) {
+          throw new Error('Export needs a connection once after an update, then works offline.')
+        }
+        throw loadError
+      }
+      await exportMod.exportPageAsZip(pageId)
+    } catch (error) {
+      setExportError({
+        pageId,
+        message: error instanceof Error ? error.message : 'Could not export this page.',
+      })
+    } finally {
+      setExporting(false)
+    }
+  }, [exporting])
 
   if (!pages || !noteWorkspaces.ready) return <LoadingScreen label="Opening your notes…" />
 
@@ -298,6 +325,16 @@ export function Workspace() {
                       <StarButton page={page} className="rounded-md" />
                       <button
                         type="button"
+                        disabled={exporting}
+                        aria-label={`Export ${page.title || 'Untitled'} as PDF`}
+                        title={exporting ? 'Exporting…' : 'Export as PDF'}
+                        onClick={() => void exportCurrentPage(page.id)}
+                        className="grid size-8 shrink-0 place-items-center rounded-md text-faint transition-colors hover:bg-[var(--hover)] hover:text-muted disabled:opacity-50 pointer-coarse:text-muted"
+                      >
+                        <Icon name={exporting ? 'refresh' : 'export'} size={18} strokeWidth={1.8} className={exporting ? 'animate-spin' : ''} />
+                      </button>
+                      <button
+                        type="button"
                         aria-label={`Move ${page.title || 'Untitled'} to trash`}
                         title="Move to trash"
                         onClick={() => void trashPage(page.id)}
@@ -307,6 +344,22 @@ export function Workspace() {
                       </button>
                     </div>
                   )}
+                </div>
+              )}
+              {page && wide && exportError?.pageId === page.id && (
+                <div
+                  role="alert"
+                  className="pop-in fixed right-4 top-14 z-30 flex max-w-sm items-center gap-2 rounded-lg border border-line bg-raised px-3 py-2 text-[13px] text-danger shadow-[var(--shadow-subtle)]"
+                >
+                  <span className="min-w-0 flex-1">{exportError.message}</span>
+                  <button
+                    type="button"
+                    aria-label="Dismiss export error"
+                    onClick={() => setExportError(null)}
+                    className="grid size-5 shrink-0 place-items-center rounded text-faint hover:bg-[var(--hover)] hover:text-muted"
+                  >
+                    <Icon name="x" size={14} />
+                  </button>
                 </div>
               )}
               {/* The trash takes the same row: its count where the trail would
