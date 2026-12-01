@@ -5,14 +5,13 @@ import { Decoration, DecorationSet, type EditorView } from '@tiptap/pm/view'
 
 /** A click on the edge of a boxed block selects the block whole, ready to be
  *  deleted or cut, the way a click on a subpage list does. The edge is the
- *  box's padding: a callout's, an open accordion's body, a code block's. A
- *  click on the text inside, or beside it, still puts the caret there.
+ *  box's padding: a callout's, a code block's. A click on the text inside, or
+ *  beside it, still puts the caret there.
  *
  *  A table's cells run right to its border, so its edge is the strip just
  *  around it, the border itself, and the outermost few pixels of the cells
  *  inside it, short of any text. Where a column's resize grip is showing, the
- *  grip has the click instead. A folded accordion has no box showing, and so
- *  no edge to click.
+ *  grip has the click instead.
  *
  *  A table selected whole comes out as every one of its cells selected, which
  *  is how the table editing is built, so a table in that state is marked, and
@@ -82,13 +81,7 @@ function onGrip(state: EditorState) {
   return !!resizing && resizing.activeHandle > -1
 }
 
-const BOXES = 'div[data-type="callout"], div[data-type="accordionBody"], pre, .tableWrapper'
-
-/** The element drawn for the block a click on this box's edge selects: the
- *  box itself, or for an accordion's body, the accordion around it. */
-function blockOf(box: Element) {
-  return box.matches('div[data-type="accordionBody"]') ? box.closest('div[data-type="accordion"]') : box
-}
+const BOXES = 'div[data-type="callout"], pre, .tableWrapper'
 
 /** The position of the node a block element was drawn for. */
 function posOf(view: EditorView, element: Element) {
@@ -150,9 +143,8 @@ export const SelectBlock = Extension.create({
                 : onEdge(boxOf(box), x, y)
               if (!hit) return false
 
-              const block = blockOf(box)
-              const pos = block && posOf(view, block)
-              if (pos === null || pos === undefined) return false
+              const pos = posOf(view, box)
+              if (pos === null) return false
 
               event.preventDefault()
               view.focus()

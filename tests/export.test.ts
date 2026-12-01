@@ -170,6 +170,8 @@ describe('PDF document definition', () => {
     const json = JSON.stringify(def.content)
     assert.ok(json.includes('Hidden Section'))
     assert.ok(json.includes('Secret details'))
+    const accordionBlock = (def.content as Array<{ stack?: Array<Record<string, unknown>> }>)[2]
+    assert.equal(accordionBlock.stack?.[1]?.table, undefined)
     assert.ok(json.includes('Important note'))
     assert.ok(json.includes('  const x = 1'))
     assert.ok(json.includes('"start":3'))
