@@ -6,6 +6,7 @@ import { TextSelection } from '@tiptap/pm/state'
 // its DOM path, which a headless one cannot take.
 import './harness'
 import { openDatabase, activeDatabase, closeDatabase } from '@/lib/db/dexie'
+import { createPage } from '@/lib/db/pages'
 import { linkToNewSubpage } from '@/components/editor/subpageLink'
 import { pageHref } from '@/lib/util/links'
 import { headlessEditor } from './editor'
@@ -57,24 +58,29 @@ describe('link to a new subpage', () => {
   it('makes no page when the link cannot go on', async () => {
     openDatabase('subpage-link')
     const db = activeDatabase()!
+    const home = await createPage({ title: 'Home' })
 
     // Inline code keeps every other mark out, so the link is refused.
     const code = editorWith([{ type: 'code' }])
     selectWord(code)
     let openedFromCode = false
-    linkToNewSubpage(code, 'home', () => {
+    await linkToNewSubpage(code, home, () => {
       openedFromCode = true
     })
     assert.equal(linkHref(code), null)
 
     const plain = editorWith([])
     selectWord(plain)
-    const opened = await new Promise<string>((resolve) => linkToNewSubpage(plain, 'home', resolve))
+    let opened: string | null = null
+    await linkToNewSubpage(plain, home, (id) => {
+      opened = id
+    })
+    assert.ok(opened, 'expected the new subpage to be opened')
     assert.equal(linkHref(plain), pageHref(opened))
 
     assert.equal(openedFromCode, false)
     assert.deepEqual(
-      (await db.pages.toArray()).map((page) => page.title),
+      (await db.pages.toArray()).filter((page) => page.id !== home).map((page) => page.title),
       ['Budget'],
       'only the linked selection should have made a page',
     )

@@ -159,7 +159,8 @@ describe('live children', () => {
     const parent = await createPage()
     await trashPage(parent)
     // Added by another device that hadn't seen the trashing yet.
-    const added = await createPage({ parentId: parent })
+    const added = await createPage()
+    await db.pages.update(added, { parentId: parent })
 
     await emptyTrash()
     assert.equal(await db.pages.get(parent), undefined)
@@ -170,7 +171,9 @@ describe('live children', () => {
     const parent = await createPage()
     const binned = await createPage({ parentId: parent })
     await trashPage(parent)
-    const added = await createPage({ parentId: parent })
+    // Added by another device that hadn't seen the trashing yet.
+    const added = await createPage()
+    await db.pages.update(added, { parentId: parent })
 
     await deleteForever(parent)
     assert.equal(await db.pages.get(binned), undefined)
