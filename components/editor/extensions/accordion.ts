@@ -348,6 +348,7 @@ class AccordionView implements NodeView {
   dom: HTMLElement
   contentDOM: HTMLElement
   private button: HTMLButtonElement
+  private localOpen: boolean | null = null
 
   constructor(
     private node: PMNode,
@@ -367,6 +368,13 @@ class AccordionView implements NodeView {
     this.button.addEventListener('mousedown', (event) => event.preventDefault())
     this.button.addEventListener('click', (event) => {
       event.preventDefault()
+      if (!this.view.editable) {
+        const current = this.localOpen ?? Boolean(this.node.attrs.open)
+        this.localOpen = !current
+        this.render()
+        return
+      }
+      this.localOpen = null
       const pos = this.getPos()
       if (pos === undefined) return
       setAccordionOpen(pos, !this.node.attrs.open)(this.view.state, this.view.dispatch)
@@ -397,7 +405,7 @@ class AccordionView implements NodeView {
   }
 
   private render() {
-    const open = Boolean(this.node.attrs.open)
+    const open = !this.view.editable && this.localOpen !== null ? this.localOpen : Boolean(this.node.attrs.open)
     this.dom.dataset.open = String(open)
     this.button.setAttribute('aria-expanded', String(open))
     this.button.setAttribute('aria-label', open ? 'Fold section' : 'Open section')
@@ -407,7 +415,10 @@ class AccordionView implements NodeView {
     if (node.type !== this.node.type) return false
     const changed = node.attrs.open !== this.node.attrs.open
     this.node = node
-    if (changed) this.render()
+    if (changed || this.view.editable) {
+      this.localOpen = null
+      this.render()
+    }
     return true
   }
 

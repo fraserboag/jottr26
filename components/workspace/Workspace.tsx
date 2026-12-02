@@ -1,7 +1,7 @@
 'use client'
 
 import dynamic from 'next/dynamic'
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Icon } from '@/components/ui/Icon'
 import { LoadingScreen } from '@/components/ui/LoadingScreen'
 import { Breadcrumb } from './Breadcrumb'
@@ -13,14 +13,18 @@ import { PagesContext } from './PagesContext'
 import { NoteWorkspacesContext, useNoteWorkspaceState } from './NoteWorkspacesContext'
 import { SettingsBar, SettingsPage } from './SettingsPage'
 import { Sidebar } from './Sidebar'
-import { StarButton } from './StarButton'
+import { PageMenu, PageMenuContext } from './PageMenu'
+import { UnlockNoteDialog } from './UnlockNoteDialog'
 import { TrashBar, TrashPage } from './TrashPage'
 import { useWorkspace } from './WorkspaceProvider'
 import { usePageTrail, useEntryFromAbove } from './pageTrail'
 import { useSidebarDrawer } from './useSidebarDrawer'
 import { useSidebarResize } from './useSidebarResize'
 import { useAllPages, useTrashedPages } from '@/lib/db/hooks'
-import { createPage, trashPage } from '@/lib/db/pages'
+import { createPage, discardUntouchedPages, setPageLocked } from '@/lib/db/pages'
+import type { PageRow } from '@/lib/db/schema'
+import { raiseKeyboard } from '@/lib/util/keyboard'
+import { isApplePlatform, isPlainEscape, matchSidebarShortcut, sidebarShortcutLabels } from '@/lib/util/shortcuts'
 import { useOpenPageId, useView, type View } from '@/lib/util/route'
 import { afterPaint, idleAfterPaint } from '@/lib/util/idle'
 import { listenForMouseHistory } from '@/lib/util/mouseHistory'
@@ -66,25 +70,56 @@ export function Workspace() {
   const { wide, sidebarOpen, setSidebarOpen, afterDrawerShuts } = useSidebarDrawer()
   const { width, dragging, startResize, endResize } = useSidebarResize()
   const [searchOpen, setSearchOpen] = useState(false)
-  const [searchShortcut] = useState(() => /Mac|iPhone|iPad|iPod/.test(navigator.platform) ? '⌘K' : 'Ctrl K')
-  const [exporting, setExporting] = useState(false)
-  const [exportError, setExportError] = useState<{ pageId: string; message: string } | null>(null)
+  const shortcuts = useMemo(() => sidebarShortcutLabels(navigator.platform), [])
+  const [exportingPageId, setExportingPageId] = useState<string | null>(null)
+  const exportingRef = useRef(false)
+  const [exportError, setExportError] = useState<string | null>(null)
+  const [unlockTarget, setUnlockTarget] = useState<PageRow | null>(null)
+
+  const openPage = useCallback(
+    (id: string | null) => {
+      // Opening a page on a narrow screen gets the drawer out of the way.
+      // Closing one leaves it up: the list is what you came back to.
+      if (id) afterDrawerShuts(() => open(id))
+      else open(id)
+    },
+    [open, afterDrawerShuts],
+  )
+
+  const showView = useCallback(
+    (next: View) => afterDrawerShuts(() => openView(next)),
+    [openView, afterDrawerShuts],
+  )
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.defaultPrevented || event.isComposing || event.keyCode === 229 || event.repeat || event.altKey || event.shiftKey) return
-      if (!(event.metaKey || event.ctrlKey) || event.key.toLowerCase() !== 'k') return
-      // Leave confirmations and other modal work in control of their keys.
-      if (document.querySelector('dialog[open]:not([data-search-dialog]), [role="alertdialog"]')) return
+      const action = matchSidebarShortcut(event)
+      if (!action) return
+      if (action === 'search') {
+        // Leave confirmations and other modal work in control of their keys.
+        if (document.querySelector('dialog[open]:not([data-search-dialog]), [role="alertdialog"]')) return
+        event.preventDefault()
+        event.stopPropagation()
+        if (document.querySelector('[data-search-dialog][aria-busy="true"]')) return
+        setSearchOpen((open) => !open)
+        return
+      }
+      // Leave search, confirmations and other modal work in control of their keys.
+      if (document.querySelector('dialog[open], [role="dialog"], [role="alertdialog"]')) return
       event.preventDefault()
       event.stopPropagation()
-      if (document.querySelector('[data-search-dialog][aria-busy="true"]')) return
-      setSearchOpen((open) => !open)
+      if (action === 'newPage') {
+        if (!noteWorkspaces.selectedId) return
+        raiseKeyboard()
+        void createPage({ workspaceId: noteWorkspaces.selectedId }).then(openPage)
+        return
+      }
+      if (view !== action) showView(action)
     }
     // Capture also works while typing in the editor or another search field.
     window.addEventListener('keydown', onKeyDown, true)
     return () => window.removeEventListener('keydown', onKeyDown, true)
-  }, [])
+  }, [view, showView, openPage, noteWorkspaces.selectedId])
 
   useEffect(() => listenForMouseHistory(window), [])
 
@@ -120,6 +155,15 @@ export function Workspace() {
   // waits for the query, so a full trash never flashes as an empty one.
   const trashEmpty = !page && view === 'trash' && trashed !== undefined && visibleTrash.length === 0
 
+  const prevOpenId = useRef<string | null>(openId)
+  useEffect(() => {
+    const previous = prevOpenId.current
+    prevOpenId.current = openId
+    if (previous !== openId) {
+      void discardUntouchedPages(openId)
+    }
+  }, [openId])
+
   useEffect(() => {
     if (!pagesReady || !openId) return
     const removed = trashed?.some((row) => row.id === openId) || (pages?.some((row) => row.id === openId && !activeIds.has(row.workspaceId)))
@@ -129,19 +173,9 @@ export function Workspace() {
   const trail = usePageTrail(byId, page)
   const enteringFromAbove = useEntryFromAbove(byId, openId)
 
-  const openPage = useCallback(
-    (id: string | null) => {
-      // Opening a page on a narrow screen gets the drawer out of the way.
-      // Closing one leaves it up: the list is what you came back to.
-      if (id) afterDrawerShuts(() => open(id))
-      else open(id)
-    },
-    [open, afterDrawerShuts],
-  )
-
   useEffect(() => {
     if (!page) return
-    const apple = /Mac|iPhone|iPad|iPod/.test(navigator.platform)
+    const apple = isApplePlatform(navigator.platform)
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.defaultPrevented || event.isComposing || event.keyCode === 229 || event.repeat || event.shiftKey || event.key !== 'ArrowUp') return
       const modifier = apple
@@ -159,14 +193,29 @@ export function Workspace() {
     return () => window.removeEventListener('keydown', onKeyDown, true)
   }, [page, byId, openPage, setSidebarOpen])
 
-  const showView = useCallback(
-    (next: View) => afterDrawerShuts(() => openView(next)),
-    [openView, afterDrawerShuts],
-  )
+  useEffect(() => {
+    if (!page) return
+    const onKeyDown = (event: KeyboardEvent) => {
+      // ProseMirror's captureKeyDown unconditionally calls preventDefault() on
+      // Escape even when no plugin handled it; editor features that actually
+      // consume Escape (like the slash menu) stop propagation instead.
+      const inEditor = event.target instanceof Element && event.target.closest('.ProseMirror') !== null
+      if (!isPlainEscape(event, { allowDefaultPrevented: inEditor })) return
+      if (document.querySelector('dialog[open], [role="dialog"], [role="alertdialog"], [role="menu"]')) return
+      event.preventDefault()
+      openPage(null)
+      setSidebarOpen(true)
+    }
+    // Bubble phase lets the editor's slash menu, link picker, popovers and
+    // dialogs consume Escape first.
+    window.addEventListener('keydown', onKeyDown)
+    return () => window.removeEventListener('keydown', onKeyDown)
+  }, [page, openPage, setSidebarOpen])
 
-  const exportCurrentPage = useCallback(async (pageId: string) => {
-    if (exporting) return
-    setExporting(true)
+  const exportPage = useCallback(async (pageId: string) => {
+    if (exportingRef.current) return
+    exportingRef.current = true
+    setExportingPageId(pageId)
     setExportError(null)
     try {
       let exportMod: typeof import('@/lib/export')
@@ -180,20 +229,34 @@ export function Workspace() {
       }
       await exportMod.exportPageAsZip(pageId)
     } catch (error) {
-      setExportError({
-        pageId,
-        message: error instanceof Error ? error.message : 'Could not export this page.',
-      })
+      setExportError(error instanceof Error ? error.message : 'Could not export this page.')
     } finally {
-      setExporting(false)
+      exportingRef.current = false
+      setExportingPageId(null)
     }
-  }, [exporting])
+  }, [])
+
+  const pageMenuActions = useMemo(
+    () => ({
+      exportingPageId,
+      onAddSubpage: (parentId: string) => {
+        raiseKeyboard()
+        void createPage({ parentId }).then(openPage)
+      },
+      onExport: (pageId: string) => {
+        void exportPage(pageId)
+      },
+      onRequestUnlock: setUnlockTarget,
+    }),
+    [exportingPageId, openPage, exportPage],
+  )
 
   if (!pages || !noteWorkspaces.ready) return <LoadingScreen label="Opening your notes…" />
 
   return (
     <NoteWorkspacesContext.Provider value={noteWorkspaces}>
     <PagesContext.Provider value={visiblePages}>
+    <PageMenuContext.Provider value={pageMenuActions}>
       <div
         className={`flex h-dvh overflow-hidden bg-surface${
           dragging ? ' cursor-col-resize select-none [&_button]:cursor-col-resize' : ''
@@ -237,17 +300,16 @@ export function Workspace() {
             className={wide ? 'h-full' : 'h-full w-full'}
             style={wide ? { width: width + SIDEBAR_INSET * 2, padding: SIDEBAR_INSET } : undefined}
           >
-            <div className={wide ? 'h-full overflow-hidden rounded-xl shadow-[var(--shadow-subtle)]' : 'h-full'}>
-              <Sidebar
-                pages={visiblePages}
-                openId={openId}
-                onOpen={openPage}
-                view={view}
-                onOpenView={showView}
-                onOpenSearch={() => setSearchOpen(true)}
-                searchShortcut={searchShortcut}
-              />
-            </div>
+            <Sidebar
+              pages={visiblePages}
+              openId={openId}
+              onOpen={openPage}
+              view={view}
+              onOpenView={showView}
+              onOpenSearch={() => setSearchOpen(true)}
+              shortcuts={shortcuts}
+              floating={wide}
+            />
           </div>
         </aside>
 
@@ -297,13 +359,13 @@ export function Workspace() {
 
           {(page || view) && !trashEmpty ? (
             <div className="scrollbar-none relative min-h-0 flex-1 overflow-x-hidden overflow-y-auto">
-              {/* The trail and note controls are part of the page: they start level
+              {/* The trail and note menu are part of the page: they start level
                   with the sidebar button, the trail just past it, but scroll
                   away with the text rather than floating over it, so they need
-                  no backdrop. The controls share a pale box, and on a wide
-                  screen that box sits as far in from the edge as the trail's text.
-                  On a wide screen the trail only steps aside while the button is
-                  there. */}
+                  no backdrop. The menu button keeps a pale box of its own, and
+                  on a wide screen it sits as far in from the edge as the trail's
+                  text. On a wide screen the trail only steps aside while the
+                  sidebar button is there. */}
               {page && (
                 <div
                   className={`float-top pointer-events-none absolute left-2 z-10 flex min-w-0 items-center gap-2 ${wide ? 'right-4' : 'right-2'} ${
@@ -311,55 +373,20 @@ export function Workspace() {
                   }`}
                 >
                   {trail.length > 1 && <Breadcrumb trail={trail} onOpen={openPage} truncate={wide} />}
-                  {wide && (
-                    <div className="pointer-events-auto ml-auto flex shrink-0 items-center gap-1 rounded-md bg-sunken shadow-[var(--shadow-subtle)]">
+                  <div className="ml-auto flex shrink-0 items-center gap-1.5">
+                    {page.isLocked === 1 && (
                       <button
                         type="button"
-                        aria-label="Add a subpage"
-                        title="Add a subpage"
-                        onClick={() => void createPage({ parentId: page.id }).then(openPage)}
-                        className="grid size-8 shrink-0 place-items-center rounded-md text-faint transition-colors hover:bg-[var(--hover)] hover:text-muted pointer-coarse:text-muted"
+                        onClick={() => setUnlockTarget(page)}
+                        title="Note is locked. Click to unlock."
+                        aria-label="Note is locked. Unlock note"
+                        className="pointer-events-auto grid size-8 shrink-0 place-items-center rounded-md bg-sunken text-faint shadow-[var(--shadow-subtle)] transition-colors hover:bg-[var(--hover)] hover:text-muted pointer-coarse:text-muted"
                       >
-                        <Icon name="plus" size={18} strokeWidth={1.8} />
+                        <Icon name="lock" size={16} strokeWidth={1.8} />
                       </button>
-                      <StarButton page={page} className="rounded-md" />
-                      <button
-                        type="button"
-                        disabled={exporting}
-                        aria-label={`Export ${page.title || 'Untitled'} as PDF`}
-                        title={exporting ? 'Exporting…' : 'Export as PDF'}
-                        onClick={() => void exportCurrentPage(page.id)}
-                        className="grid size-8 shrink-0 place-items-center rounded-md text-faint transition-colors hover:bg-[var(--hover)] hover:text-muted disabled:opacity-50 pointer-coarse:text-muted"
-                      >
-                        <Icon name={exporting ? 'refresh' : 'export'} size={18} strokeWidth={1.8} className={exporting ? 'animate-spin' : ''} />
-                      </button>
-                      <button
-                        type="button"
-                        aria-label={`Move ${page.title || 'Untitled'} to trash`}
-                        title="Move to trash"
-                        onClick={() => void trashPage(page.id)}
-                        className="grid size-8 shrink-0 place-items-center rounded-md text-faint transition-colors hover:bg-[var(--hover)] hover:text-danger pointer-coarse:text-muted"
-                      >
-                        <Icon name="trash" size={18} strokeWidth={1.8} />
-                      </button>
-                    </div>
-                  )}
-                </div>
-              )}
-              {page && wide && exportError?.pageId === page.id && (
-                <div
-                  role="alert"
-                  className="pop-in fixed right-4 top-14 z-30 flex max-w-sm items-center gap-2 rounded-lg border border-line bg-raised px-3 py-2 text-[13px] text-danger shadow-[var(--shadow-subtle)]"
-                >
-                  <span className="min-w-0 flex-1">{exportError.message}</span>
-                  <button
-                    type="button"
-                    aria-label="Dismiss export error"
-                    onClick={() => setExportError(null)}
-                    className="grid size-5 shrink-0 place-items-center rounded text-faint hover:bg-[var(--hover)] hover:text-muted"
-                  >
-                    <Icon name="x" size={14} />
-                  </button>
+                    )}
+                    <PageMenu key={page.id} page={page} />
+                  </div>
                 </div>
               )}
               {/* The trash takes the same row: its count where the trail would
@@ -405,7 +432,7 @@ export function Workspace() {
               >
                 {page ? (
                   <EditorError>
-                    <Editor pageId={page.id} />
+                    <Editor pageId={page.id} locked={page.isLocked === 1} />
                   </EditorError>
                 ) : view === 'settings' ? (
                   <SettingsPage />
@@ -420,6 +447,24 @@ export function Workspace() {
             <EmptyState />
           )}
         </main>
+        {exportError && (
+          <div
+            role="alert"
+            className={`pop-in fixed top-[calc(max(0.5rem,env(safe-area-inset-top))+3rem)] z-50 flex items-center gap-2 rounded-lg border border-line bg-raised px-3 py-2 text-[13px] text-danger shadow-[var(--shadow-subtle)] ${
+              wide ? 'right-4 max-w-sm' : 'right-2 max-w-[min(24rem,calc(100vw-1rem))]'
+            }`}
+          >
+            <span className="min-w-0 flex-1">{exportError}</span>
+            <button
+              type="button"
+              aria-label="Dismiss export error"
+              onClick={() => setExportError(null)}
+              className="grid size-5 shrink-0 place-items-center rounded text-faint hover:bg-[var(--hover)] hover:text-muted"
+            >
+              <Icon name="x" size={14} />
+            </button>
+          </div>
+        )}
         {searchOpen && (
           <SearchDialog
             pages={activePages}
@@ -427,7 +472,15 @@ export function Workspace() {
             onClose={() => setSearchOpen(false)}
           />
         )}
+        {unlockTarget && byId.get(unlockTarget.id)?.isLocked === 1 && (
+          <UnlockNoteDialog
+            title={byId.get(unlockTarget.id)?.title ?? unlockTarget.title}
+            onUnlock={() => setPageLocked(unlockTarget.id, false)}
+            onClose={() => setUnlockTarget(null)}
+          />
+        )}
       </div>
+    </PageMenuContext.Provider>
     </PagesContext.Provider>
     </NoteWorkspacesContext.Provider>
   )

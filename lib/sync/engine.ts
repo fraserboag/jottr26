@@ -88,6 +88,7 @@ interface ServerPage {
   parent_id: string | null
   sort_key: string
   is_favorite: boolean
+  is_locked?: boolean
   deleted_at: string | null
   purged_at?: string | null
   created_at: string
@@ -880,6 +881,7 @@ export class SyncEngine {
             parentId: row.parent_id ?? '',
             sortKey: row.sort_key,
             isFavorite: row.is_favorite ? 1 : 0,
+            isLocked: row.is_locked ? 1 : 0,
             deletedAt: row.deleted_at ? Date.parse(row.deleted_at) : 0,
           }
           const pendingWorkspaceOperation = await this.db.workspaceOperations.where('workspaceId').equals(server.workspaceId).filter((operation) => operation.action !== 'movePage' && !operation.acknowledged).count()
@@ -1292,6 +1294,7 @@ export class SyncEngine {
         ...(fields.has('parentId') && { parent_id: page.parentId || null }),
         ...(fields.has('sortKey') && { sort_key: page.sortKey }),
         ...(fields.has('isFavorite') && { is_favorite: page.isFavorite === 1 }),
+        ...(fields.has('isLocked') && { is_locked: page.isLocked === 1 }),
         ...(fields.has('workspaceDeletionId') && { workspace_deletion_id: page.workspaceDeletionId || null }),
         ...(fields.has('deletedAt') && {
           deleted_at: page.deletedAt ? new Date(page.deletedAt).toISOString() : null,

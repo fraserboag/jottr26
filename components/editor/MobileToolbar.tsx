@@ -4,7 +4,7 @@ import { useEffect, useLayoutEffect, useRef } from 'react'
 import type { Editor } from '@tiptap/core'
 import { useEditorState } from '@tiptap/react'
 import { ToolButton } from '@/components/ui/ToolButton'
-import { FormatButtons, formatFlags, useLinkEditing } from './formatActions'
+import { BlockButtons, MarkButtons, formatFlags, useLinkEditing } from './formatActions'
 import { LinkPicker } from './LinkPicker'
 import { deleteLine } from './extensions/deleteLine'
 import { SlashList } from './SlashMenu'
@@ -260,12 +260,11 @@ export function MobileToolbar({ editor, pageId }: { editor: Editor; pageId: stri
           >
             <ToolButton icon="slash" label="Insert block" onClick={openBlocks} />
             <span className={SEPARATOR} />
-            <FormatButtons
+            <MarkButtons
               editor={editor}
               pageId={pageId}
               flags={state}
               onLink={link.start}
-              separatorClassName={SEPARATOR}
               selected={state.selected}
             />
             <span className={SEPARATOR} />
@@ -277,6 +276,8 @@ export function MobileToolbar({ editor, pageId }: { editor: Editor; pageId: stri
             />
             <ToolButton icon="undo" label="Undo" disabled={!state.canUndo} onClick={() => editor.chain().focus().undo().run()} />
             <ToolButton icon="redo" label="Redo" disabled={!state.canRedo} onClick={() => editor.chain().focus().redo().run()} />
+            <span className={SEPARATOR} />
+            <BlockButtons editor={editor} flags={state} />
           </div>
         </>
       )}

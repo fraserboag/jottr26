@@ -6,7 +6,7 @@ import { NodeSelection } from '@tiptap/pm/state'
 import { CellSelection } from '@tiptap/pm/tables'
 import { useEditorState } from '@tiptap/react'
 import { LinkPicker } from './LinkPicker'
-import { BUBBLE_OPTIONS, FormatButtons, formatFlags, useLinkEditing } from './formatActions'
+import { BUBBLE_OPTIONS, BlockButtons, MarkButtons, formatFlags, useLinkEditing } from './formatActions'
 
 const shouldShow: BubbleMenuProps['shouldShow'] = ({ editor: instance, from, to }) => {
   if (from === to) return false
@@ -43,13 +43,11 @@ export function FormatMenu({ editor, pageId }: { editor: Editor; pageId: string 
           onClose={link.dismiss}
         />
       ) : (
-        <FormatButtons
-          editor={editor}
-          pageId={pageId}
-          flags={flags}
-          onLink={link.start}
-          separatorClassName="mx-1 h-6 w-px bg-line"
-        />
+        <>
+          <MarkButtons editor={editor} pageId={pageId} flags={flags} onLink={link.start} />
+          <span className="mx-1 h-6 w-px bg-line" />
+          <BlockButtons editor={editor} flags={flags} />
+        </>
       )}
     </BubbleMenu>
   )

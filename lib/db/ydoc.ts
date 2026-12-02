@@ -433,6 +433,30 @@ export function sameBytes(a: Uint8Array, b: Uint8Array): boolean {
   return true
 }
 
+/** True when the document still holds only its seeded empty title and a single
+ *  empty paragraph, with no text, attributes or other blocks. */
+export function isBlankDocument(doc: Y.Doc): boolean {
+  const fragment = doc.getXmlFragment(DOC_FIELD)
+  if (fragment.length !== 2) return false
+  const first = fragment.get(0)
+  const second = fragment.get(1)
+  if (!(first instanceof Y.XmlElement) || first.nodeName !== 'title') return false
+  if (!(second instanceof Y.XmlElement) || second.nodeName !== 'paragraph') return false
+  return isEmptyXmlElement(first) && isEmptyXmlElement(second)
+}
+
+function isEmptyXmlElement(node: Y.XmlElement): boolean {
+  if (Object.keys(node.getAttributes()).length > 0) return false
+  for (const child of node.toArray()) {
+    if (child instanceof Y.XmlText) {
+      if (textOf(child).length > 0) return false
+    } else {
+      return false
+    }
+  }
+  return true
+}
+
 /** The title is the document's first node, so it is part of the CRDT and merges
  *  like any other text. This reads it without needing an editor, which matters
  *  because a title can change on a pull while the page is nowhere on screen. */

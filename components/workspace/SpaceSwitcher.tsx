@@ -136,7 +136,6 @@ export function SpaceSwitcher({
                 type="button"
                 role="tab"
                 aria-selected={isSelected}
-                tabIndex={isSelected ? 0 : -1}
                 onClick={() => { if (!isSelected) onSelect(space.id) }}
                 onKeyDown={(event) => onTabKeyDown(index, event)}
                 onDragOver={(event) => onTabDragOver?.(space.id, event)}
@@ -222,7 +221,7 @@ function SpaceOptions({ spaces, selectedId, onSelect, close, restoreFocus }: {
       {spaces.map((space) => (
         <button key={space.id} type="button" role="menuitemradio" aria-checked={space.id === selectedId} tabIndex={-1}
           onClick={() => { close(); restoreFocus(); onSelect(space.id) }}
-          className="flex w-full cursor-default items-center gap-3 rounded-md px-2 py-1.5 text-left text-ink transition-colors hover:bg-[var(--hover)] focus-visible:bg-[var(--hover)] focus:outline-none pointer-coarse:py-2"
+          className="flex w-full items-center gap-3 rounded-md px-2 py-1.5 text-left text-ink transition-colors hover:bg-[var(--hover)] focus-visible:bg-[var(--hover)] focus:outline-none pointer-coarse:py-2"
         >
           <span className="min-w-0 flex-1 truncate">{space.name}</span>
           <span className="grid size-4 shrink-0 place-items-center text-muted">

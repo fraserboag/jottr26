@@ -10,6 +10,7 @@ import { pageExtensions } from './extensions/page'
 import { Subpages } from './extensions/subpages'
 import { createSlashExtension } from './extensions/slash'
 import { EmptyPageHint } from './extensions/emptyPageHint'
+import { LockGuard } from './extensions/lockGuard'
 import { slashHandlers } from './slashBridge'
 import { SlashMenu } from './SlashMenu'
 import { useSlashMenu } from './useSlashMenu'
@@ -34,13 +35,13 @@ markStartup('editor-code-ready')
 /** Memoised: the workspace around it re-renders whenever the page list does,
  *  which while typing is every few hundred milliseconds, and none of that
  *  concerns the editor. */
-export const Editor = memo(function Editor({ pageId }: { pageId: string }) {
+export const Editor = memo(function Editor({ pageId, locked = false }: { pageId: string; locked?: boolean }) {
   // Keyed, so switching pages remounts with fresh state instead of clearing the
   // old document out from underneath the loader.
-  return <Loader key={pageId} pageId={pageId} />
+  return <Loader key={pageId} pageId={pageId} locked={locked} />
 })
 
-function Loader({ pageId }: { pageId: string }) {
+function Loader({ pageId, locked }: { pageId: string; locked: boolean }) {
   const [handle, setHandle] = useState<DocHandle | null>(null)
   const [failure, setFailure] = useState<unknown>(null)
   // Read from IndexedDB rather than from the handle: a document that arrives
@@ -90,7 +91,7 @@ function Loader({ pageId }: { pageId: string }) {
     )
   }
 
-  return <Surface pageId={pageId} doc={handle.doc} />
+  return <Surface pageId={pageId} doc={handle.doc} locked={locked} />
 }
 
 /** Everything the editor is built from, for one page's document. */
@@ -127,11 +128,12 @@ function editorExtensions(doc: Y.Doc, pageId: string): Extensions {
       },
     }),
     EmptyPageHint,
+    LockGuard,
     createSlashExtension(slashHandlers),
   ]
 }
 
-function Surface({ pageId, doc }: { pageId: string; doc: Y.Doc }) {
+function Surface({ pageId, doc, locked }: { pageId: string; doc: Y.Doc; locked: boolean }) {
   // Stable across renders, so the click handler below can be captured once
   // when the editor is built without going stale.
   const [, openPage] = useOpenPageId()
@@ -159,12 +161,14 @@ function Surface({ pageId, doc }: { pageId: string; doc: Y.Doc }) {
       // The editor is mounted by a client-only dynamic import, but Tiptap still
       // wants this off so React 19 never renders it during hydration.
       immediatelyRender: false,
+      editable: !locked,
       extensions,
       editorProps: {
         attributes: {
-          spellcheck: 'true',
+          spellcheck: locked ? 'false' : 'true',
           autocapitalize: 'sentences',
           'aria-label': 'Page content',
+          ...(locked ? { 'data-locked': 'true' } : {}),
         },
         // An anchor inside a contenteditable does nothing on its own, so
         // following a link is this handler's job.
@@ -195,13 +199,28 @@ function Surface({ pageId, doc }: { pageId: string; doc: Y.Doc }) {
 
   useEffect(() => {
     if (!editor) return
+    editor.setEditable(!locked, false)
+    editor.view.dom.setAttribute('spellcheck', locked ? 'false' : 'true')
+    if (locked) {
+      editor.view.dom.setAttribute('data-locked', 'true')
+      editor.commands.blur()
+    } else {
+      editor.view.dom.removeAttribute('data-locked')
+    }
+    // Refresh decorations (e.g. EmptyPageHint) and useEditorState subscribers
+    // without touching the document or triggering onUpdate.
+    editor.view.dispatch(editor.state.tr)
+  }, [editor, locked])
+
+  useEffect(() => {
+    if (!editor || locked) return
     // A brand new page opens with the caret in the title, which is where
     // everyone starts typing anyway.
     const title = editor.state.doc.firstChild
     if (title && title.content.size === 0 && editor.state.doc.content.size <= 4) {
       editor.commands.focus('start')
     }
-  }, [editor])
+  }, [editor, locked])
 
   useEffect(() => {
     if (!editor) return
@@ -216,7 +235,7 @@ function Surface({ pageId, doc }: { pageId: string; doc: Y.Doc }) {
       {/* A floating bubble is the desktop's way to format; on a phone it sits
           where the system's own copy and paste callout does, so touch screens
           get a bar on top of the keyboard instead. */}
-      {coarse ? (
+      {!locked && (coarse ? (
         <MobileToolbar editor={editor} pageId={pageId} />
       ) : (
         <>
@@ -224,7 +243,7 @@ function Surface({ pageId, doc }: { pageId: string; doc: Y.Doc }) {
           <TableMenu editor={editor} />
           <DesktopSlashMenu />
         </>
-      )}
+      ))}
     </>
   )
 }

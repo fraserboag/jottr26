@@ -89,20 +89,18 @@ const BLOCKS: Array<{ icon: IconName; label: string; flag: keyof FormatFlags; to
   { icon: 'listOrdered', label: 'Numbered list', flag: 'ordered', toggle: (editor) => editor.chain().focus().toggleOrderedList().run() },
 ]
 
-/** The formatting buttons, in the order both toolbars show them. */
-export function FormatButtons({
+/** Inline mark and link buttons, shared by both formatting toolbars. */
+export function MarkButtons({
   editor,
   pageId,
   flags,
   onLink,
-  separatorClassName,
   selected,
 }: {
   editor: Editor
   pageId: string
   flags: FormatFlags
   onLink: () => void
-  separatorClassName: string
   /** Given on the keyboard bar, whose buttons show whether or not there is a
    *  selection; the bubble only appears over one. */
   selected?: boolean
@@ -138,7 +136,14 @@ export function FormatButtons({
         disabled={touch && !selected}
         onClick={() => linkToNewSubpage(editor, pageId, openPage)}
       />
-      <span className={separatorClassName} />
+    </>
+  )
+}
+
+/** Block-level formatting buttons (title, lists), shared by both toolbars. */
+export function BlockButtons({ editor, flags }: { editor: Editor; flags: FormatFlags }) {
+  return (
+    <>
       {BLOCKS.map((block) => (
         <ToolButton
           key={block.flag}

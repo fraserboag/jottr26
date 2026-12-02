@@ -1,13 +1,12 @@
 'use client'
 
 import { useEffect, useRef, useState, type DragEvent as ReactDragEvent, type MouseEvent, type PointerEvent } from 'react'
-import { NodeViewContent, NodeViewWrapper, type ReactNodeViewProps } from '@tiptap/react'
+import { NodeViewContent, NodeViewWrapper, useEditorState, type ReactNodeViewProps } from '@tiptap/react'
 import { Icon } from '@/components/ui/Icon'
 import { MenuItem, Popover } from '@/components/ui/Popover'
-import { PageActions } from '@/components/workspace/PageActions'
+import { PageMenu } from '@/components/workspace/PageMenu'
 import { useChildPages, useGrandchildPages } from '@/lib/db/hooks'
-import { createPage, dropRelative } from '@/lib/db/pages'
-import { raiseKeyboard } from '@/lib/util/keyboard'
+import { dropRelative } from '@/lib/db/pages'
 import { isPlainLeftClick, pageHref } from '@/lib/util/links'
 import { useOpenPageId } from '@/lib/util/route'
 import type { PageRow } from '@/lib/db/schema'
@@ -28,18 +27,13 @@ import type { SubpagesOptions } from './extensions/subpages'
  *  above or below it, and on its middle it goes inside, at the end of that
  *  page's subpages, which takes it out of this list.
  *
- *  Each entry has the sidebar's favourite and trash buttons, and the plus in the corner is
- *  the sidebar's own plus for this page: a new, empty subpage at the end of
- *  the list, opened straight away, with this page's branch in the sidebar
- *  opened to show it.
+ *  Each entry has a three-dot menu for its note actions.
  *
- *  The three dots beside it hold the block's own settings, so far only its
+ *  The three dots in the corner hold the block's own settings, so far only its
  *  depth. At a depth of two, each child becomes a heading with its own
- *  children listed under it, folded with the chevron beside its actions. A
+ *  children listed under it, folded with the chevron beside its menu. A
  *  child with none still gets its heading, so it stays in reach, with nothing
- *  under it. A heading has the sidebar's plus as well as its actions, for a
- *  new subpage under it; the entries below don't, as what they'd add would
- *  sit a level deeper than the list shows. Dragging there
+ *  under it. Dragging there
  *  also moves a page between headings, as the sidebar does. Headings drag
  *  too, carrying their subpages with them. On either a heading or an entry,
  *  the edges reorder and the middle nests; the middle of a heading is also
@@ -57,8 +51,11 @@ export function isListControl(target: Element) {
 
 export function SubpageList({ editor, extension, node, getPos, updateAttributes }: ReactNodeViewProps) {
   const { pageId } = extension.options as SubpagesOptions
+  const editable = useEditorState({ editor, selector: ({ editor: instance }) => instance.isEditable })
   const depth = node.attrs.depth === 2 ? 2 : 1
-  const collapsedIds = node.attrs.collapsedIds as string[]
+  const docCollapsedIds = node.attrs.collapsedIds as string[]
+  const [localCollapsedIds, setLocalCollapsedIds] = useState<string[] | null>(null)
+  const collapsedIds = !editable && localCollapsedIds !== null ? localCollapsedIds : docCollapsedIds
   const pages = useChildPages(pageId)
   const groups = useGrandchildPages(pageId, depth === 2)
   const [, openPage] = useOpenPageId()
@@ -92,28 +89,24 @@ export function SubpageList({ editor, extension, node, getPos, updateAttributes 
     // React from the portals they're drawn in, are the menus' own.
     if (!(target instanceof Element) || !event.currentTarget.contains(target) || target.closest('.subpages-title')) return
     if (!isListControl(target)) {
+      if (!editable) return
       event.preventDefault()
       const pos = getPos()
       if (typeof pos === 'number') editor.chain().focus().setNodeSelection(pos).run()
       return
     }
-    if (pointerType.current === 'mouse' && target.closest('li, .subpages-group-head') && !target.closest('.subpages-row-actions')) return
+    if (editable && pointerType.current === 'mouse' && target.closest('li, .subpages-group-head') && !target.closest('.subpages-row-actions')) return
     event.preventDefault()
   }
 
-  const add = (parentId: string) => {
-    // Before anything is awaited, or a phone won't raise its keyboard for the
-    // new page's title.
-    raiseKeyboard()
-    // The sidebar is left as it was: which of its branches are open is the
-    // user's to decide there, not something the editor changes.
-    void createPage({ parentId }).then(openPage)
-  }
-
   const toggleGroup = (id: string) => {
-    updateAttributes({
-      collapsedIds: collapsedIds.includes(id) ? collapsedIds.filter((value) => value !== id) : [...collapsedIds, id],
-    })
+    const next = collapsedIds.includes(id) ? collapsedIds.filter((value) => value !== id) : [...collapsedIds, id]
+    if (!editable) {
+      setLocalCollapsedIds(next)
+      return
+    }
+    setLocalCollapsedIds(null)
+    updateAttributes({ collapsedIds: next })
   }
 
   const end = () => {
@@ -122,6 +115,7 @@ export function SubpageList({ editor, extension, node, getPos, updateAttributes 
   }
 
   const start = (event: ReactDragEvent, id: string) => {
+    if (!editable) return
     setDragId(id)
     event.dataTransfer.effectAllowed = 'move'
     // A type of its own rather than text/plain, which the editor would paste
@@ -198,7 +192,7 @@ export function SubpageList({ editor, extension, node, getPos, updateAttributes 
     <li
       key={page.id}
       data-id={page.id}
-      draggable
+      draggable={editable}
       data-dragging={dragging === page.id || undefined}
       data-drop={dragging && drop?.id === page.id ? drop.zone : undefined}
       onDragStart={(event) => start(event, page.id)}
@@ -212,7 +206,7 @@ export function SubpageList({ editor, extension, node, getPos, updateAttributes 
         {page.title || 'Untitled'}
       </a>
       <span className="subpages-row-actions">
-        <PageActions page={page} />
+        <PageMenu variant="row" page={page} />
       </span>
     </li>
   )
@@ -229,7 +223,7 @@ export function SubpageList({ editor, extension, node, getPos, updateAttributes 
               <div
                 className="subpages-group-head"
                 data-id={page.id}
-                draggable
+                draggable={editable}
                 data-dragging={dragging === page.id || undefined}
                 data-drop={dragging && drop?.id === page.id ? drop.zone : undefined}
                 onDragStart={(event) => start(event, page.id)}
@@ -255,18 +249,7 @@ export function SubpageList({ editor, extension, node, getPos, updateAttributes 
                       <Icon name={collapsedIds.includes(page.id) ? 'chevronRight' : 'chevronDown'} size={16} strokeWidth={2} />
                     </button>
                   )}
-                  <button
-                    type="button"
-                    aria-label="Add a subpage"
-                    onClick={(event) => {
-                      event.stopPropagation()
-                      add(page.id)
-                    }}
-                    className="grid size-6 touch-manipulation place-items-center rounded-md text-faint transition-colors hover:bg-[var(--active)] hover:text-muted active:bg-[var(--active)] pointer-coarse:text-muted"
-                  >
-                    <Icon name="plus" size={16} strokeWidth={2} />
-                  </button>
-                  <PageActions page={page} />
+                  <PageMenu variant="row" page={page} />
                 </span>
               </div>
               {children.length > 0 && !collapsedIds.includes(page.id) && <ul>{children.map((child) => entry(child.page))}</ul>}
@@ -288,47 +271,46 @@ export function SubpageList({ editor, extension, node, getPos, updateAttributes 
     >
       <div className="subpages-head">
         <NodeViewContent className="subpages-heading" />
-        <div className="subpages-actions" contentEditable={false}>
-          <Popover
-            width={160}
-            align="end"
-            label="Subpage list options"
-            trigger={({ open, toggle, ref }) => (
-              <button
-                type="button"
-                ref={ref}
-                className="subpages-button"
-                data-open={open || undefined}
-                aria-label="Subpage list options"
-                aria-haspopup="menu"
-                aria-expanded={open}
-                onClick={toggle}
-              >
-                <Icon name="more" size={16} strokeWidth={3.6} />
-              </button>
-            )}
-          >
-            {(close) => (
-              <>
-                {DEPTHS.map((value) => (
-                  <MenuItem
-                    key={value}
-                    checked={value === depth}
-                    onClick={() => {
-                      updateAttributes({ depth: value })
-                      close()
-                    }}
-                  >
-                    {value === 1 ? '1 level' : '2 levels'}
-                  </MenuItem>
-                ))}
-              </>
-            )}
-          </Popover>
-          <button type="button" className="subpages-button" aria-label="Add a subpage" onClick={() => add(pageId)}>
-            <Icon name="plus" size={16} strokeWidth={2.2} />
-          </button>
-        </div>
+        {editable && (
+          <div className="subpages-actions" contentEditable={false}>
+            <Popover
+              width={160}
+              align="end"
+              label="Subpage list options"
+              trigger={({ open, toggle, ref }) => (
+                <button
+                  type="button"
+                  ref={ref}
+                  className="subpages-button"
+                  data-open={open || undefined}
+                  aria-label="Subpage list options"
+                  aria-haspopup="menu"
+                  aria-expanded={open}
+                  onClick={toggle}
+                >
+                  <Icon name="more" size={16} strokeWidth={3.6} />
+                </button>
+              )}
+            >
+              {(close) => (
+                <>
+                  {DEPTHS.map((value) => (
+                    <MenuItem
+                      key={value}
+                      checked={value === depth}
+                      onClick={() => {
+                        updateAttributes({ depth: value })
+                        close()
+                      }}
+                    >
+                      {value === 1 ? '1 level' : '2 levels'}
+                    </MenuItem>
+                  ))}
+                </>
+              )}
+            </Popover>
+          </div>
+        )}
       </div>
       <div className="subpages-box" contentEditable={false}>
         {list}

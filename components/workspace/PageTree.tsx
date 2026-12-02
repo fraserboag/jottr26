@@ -5,7 +5,7 @@ import { Icon } from '@/components/ui/Icon'
 import { createPage, dropRelative, type DropZone } from '@/lib/db/pages'
 import { raiseKeyboard } from '@/lib/util/keyboard'
 import type { TreeNode } from '@/lib/db/hooks'
-import { PageActions } from './PageActions'
+import { PageMenu } from './PageMenu'
 import { PageRowButton, RowActions } from './PageRow'
 
 interface TreeProps {
@@ -166,7 +166,7 @@ const Row = memo(function Row({
         // just past its parent's and the tree reads in clean columns. The
         // icon is wider on a touch screen, and the step follows it.
         className={`group relative flex items-center gap-1.5 rounded-md pl-[calc(var(--depth)*20px+6px)] pr-1 transition-colors pointer-coarse:pl-[calc(var(--depth)*24px+6px)] ${
-          isOpen ? 'bg-[var(--selected)]' : 'hover:bg-[var(--hover)]'
+          isOpen ? 'bg-[var(--selected)]' : 'hover:bg-[var(--hover)] has-[[data-open]]:bg-[var(--hover)]'
         } ${dragId === page.id ? 'opacity-40' : ''} ${
           active === 'inside' ? 'ring-1 ring-inset ring-[var(--accent)]' : ''
         }`}
@@ -194,22 +194,17 @@ const Row = memo(function Row({
         <PageRowButton page={page} isOpen={isOpen} onOpen={onOpen} icon={!hasChildren} />
 
         <RowActions>
-          <button
-            type="button"
-            aria-label="Add a subpage"
-            onClick={(event) => {
-              event.stopPropagation()
+          <PageMenu
+            variant="row"
+            page={page}
+            onAddSubpage={() => {
               raiseKeyboard()
               void createPage({ parentId: page.id }).then((id) => {
                 if (!isExpanded) onToggleExpand(page.id)
                 onOpen(id)
               })
             }}
-            className="grid size-6 touch-manipulation place-items-center rounded-md text-faint transition-colors hover:bg-[var(--active)] hover:text-muted active:bg-[var(--active)] pointer-coarse:text-muted"
-          >
-            <Icon name="plus" size={16} strokeWidth={2} />
-          </button>
-          <PageActions page={page} />
+          />
         </RowActions>
       </div>
 

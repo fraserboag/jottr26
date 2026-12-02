@@ -12,6 +12,7 @@ import {
   useExpandedFavourites,
 } from '@/lib/util/expanded'
 import { raiseKeyboard } from '@/lib/util/keyboard'
+import { SIDEBAR_ARIA_SHORTCUTS, type ShortcutLabels } from '@/lib/util/shortcuts'
 import { useNoteWorkspaces } from './NoteWorkspacesContext'
 import { SpaceSwitcher } from './SpaceSwitcher'
 import type { View } from '@/lib/util/route'
@@ -24,7 +25,8 @@ export function Sidebar({
   view,
   onOpenView,
   onOpenSearch,
-  searchShortcut,
+  shortcuts,
+  floating = false,
 }: {
   pages: PageRow[]
   openId: string | null
@@ -32,7 +34,8 @@ export function Sidebar({
   view: View | null
   onOpenView: (view: View) => void
   onOpenSearch: () => void
-  searchShortcut: string
+  shortcuts: ShortcutLabels
+  floating?: boolean
 }) {
   const { active, selectedId, select } = useNoteWorkspaces()
   const [error, setError] = useState('')
@@ -72,100 +75,119 @@ export function Sidebar({
     return rows.filter((page) => page.isFavorite).map((page) => nodes.get(page.id)!)
   }, [rows, tree])
 
+  const panelClass = floating
+    ? 'overflow-hidden rounded-xl bg-sidebar shadow-[var(--shadow-subtle)]'
+    : ''
+
   return (
     <PageDragContext.Provider value={pageDrag}>
-    <div className="sidebar-tones relative flex h-full flex-col bg-sidebar">
-      {showSpaceBar && (
-        <div className="shrink-0 border-b border-line px-3 pt-[max(0.625rem,env(safe-area-inset-top))] pb-2">
-          <SpaceSwitcher
-            spaces={active}
-            selectedId={selectedId}
-            onSelect={(id) => {
-              setError('')
-              void select(id).catch((error: Error) => setError(error.message))
-            }}
-            pageDropTargetId={dragId ? pageDrop : null}
-            onTabDragOver={(spaceId, event) => {
-              if (!dragId || spaceId === selectedId || !event.dataTransfer.types.includes('application/x-jottr-page')) return
-              event.preventDefault()
-              event.dataTransfer.dropEffect = 'move'
-              pageDropStore.set(null)
-              setPageDrop(spaceId)
-            }}
-            onTabDragLeave={(spaceId, event) => {
-              if (!event.currentTarget.contains(event.relatedTarget as Node | null) && pageDrop === spaceId) {
+    <div className={`sidebar-tones relative flex h-full flex-col ${floating ? 'gap-2.5' : 'bg-sidebar'}`}>
+      <div className={`flex min-h-0 flex-1 flex-col ${panelClass}`}>
+        {showSpaceBar && (
+          <div className="shrink-0 border-b border-line px-3 pt-[max(0.625rem,env(safe-area-inset-top))] pb-2">
+            <SpaceSwitcher
+              spaces={active}
+              selectedId={selectedId}
+              onSelect={(id) => {
+                setError('')
+                void select(id).catch((error: Error) => setError(error.message))
+              }}
+              pageDropTargetId={dragId ? pageDrop : null}
+              onTabDragOver={(spaceId, event) => {
+                if (!dragId || spaceId === selectedId || !event.dataTransfer.types.includes('application/x-jottr-page')) return
+                event.preventDefault()
+                event.dataTransfer.dropEffect = 'move'
+                pageDropStore.set(null)
+                setPageDrop(spaceId)
+              }}
+              onTabDragLeave={(spaceId, event) => {
+                if (!event.currentTarget.contains(event.relatedTarget as Node | null) && pageDrop === spaceId) {
+                  setPageDrop(null)
+                }
+              }}
+              onTabDrop={(spaceId, event) => {
+                if (spaceId === selectedId) return
+                const pageId = event.dataTransfer.getData('application/x-jottr-page')
+                if (!pageId) return
+                event.preventDefault()
+                event.stopPropagation()
+                void movePageToWorkspace(pageId, spaceId).catch((error: Error) => setError(error.message))
+                setDragId(null)
                 setPageDrop(null)
-              }
-            }}
-            onTabDrop={(spaceId, event) => {
-              if (spaceId === selectedId) return
-              const pageId = event.dataTransfer.getData('application/x-jottr-page')
-              if (!pageId) return
-              event.preventDefault()
-              event.stopPropagation()
-              void movePageToWorkspace(pageId, spaceId).catch((error: Error) => setError(error.message))
-              setDragId(null)
-              setPageDrop(null)
-            }}
-          />
-        </div>
-      )}
-      {/* Clicking the empty space under the list closes the open page, the
-          trash or the settings. Rows, and the menus they portal out of this
-          element, bubble through here too, so only a click that landed on the
-          space itself counts — and not one on the scrollbar, which Firefox
-          reports as a click on the element it scrolls. */}
-      <nav
-        onClick={(event) => {
-          if ((!openId && !view) || event.target !== event.currentTarget) return
-          const bounds = event.currentTarget.getBoundingClientRect()
-          if (event.clientX - bounds.left >= event.currentTarget.clientWidth) return
-          onOpen(null)
-        }}
-        className={`scrollbar-none min-h-0 flex-1 overflow-y-auto px-3 pb-4 ${
-          showSpaceBar ? 'pt-2.5' : 'pt-[max(0.5rem,env(safe-area-inset-top))]'
-        }`}
-      >
-        {selected && (
-          <section className="relative" aria-label={selected.name}>
-            {!showSpaceBar && <SectionLabel>{selected.name}</SectionLabel>}
-            <PageTree nodes={tree.filter((node) => node.page.workspaceId === selected.id)} openId={openId} onOpen={onOpen} expanded={expanded} onToggleExpand={toggleExpanded} onDropError={setError} />
-            <AddPage onClick={() => {
-              raiseKeyboard()
-              setError('')
-              void createPage({ workspaceId: selected.id }).then(onOpen).catch((error: Error) => setError(error.message))
-            }} />
-          </section>
-        )}
-        {error && <p role="alert" className="px-2 py-2 text-danger">{error}</p>}
-
-        {favourites.length > 0 && (
-          <div className="mt-3">
-            <SectionLabel>Favourites</SectionLabel>
-            <PageTree nodes={favourites} openId={openId} onOpen={onOpen} expanded={expandedFavourites} onToggleExpand={toggleExpandedFavourite} draggable={false} />
+              }}
+            />
           </div>
         )}
-      </nav>
+        {/* Clicking the empty space under the list closes the open page, the
+            trash or the settings. Rows, and the menus they portal out of this
+            element, bubble through here too, so only a click that landed on the
+            space itself counts — and not one on the scrollbar, which Firefox
+            reports as a click on the element it scrolls. */}
+        <nav
+          onClick={(event) => {
+            if ((!openId && !view) || event.target !== event.currentTarget) return
+            const bounds = event.currentTarget.getBoundingClientRect()
+            if (event.clientX - bounds.left >= event.currentTarget.clientWidth) return
+            onOpen(null)
+          }}
+          className={`scrollbar-none min-h-0 flex-1 overflow-y-auto px-3 pb-4 ${
+            showSpaceBar ? 'pt-2.5' : 'pt-[max(0.5rem,env(safe-area-inset-top))]'
+          }`}
+        >
+          {selected && (
+            <section className="relative" aria-label={selected.name}>
+              {!showSpaceBar && <SectionLabel>{selected.name}</SectionLabel>}
+              <PageTree nodes={tree.filter((node) => node.page.workspaceId === selected.id)} openId={openId} onOpen={onOpen} expanded={expanded} onToggleExpand={toggleExpanded} onDropError={setError} />
+              <AddPage
+                shortcut={shortcuts.newPage}
+                ariaKeyShortcuts={SIDEBAR_ARIA_SHORTCUTS.newPage}
+                onClick={() => {
+                  raiseKeyboard()
+                  setError('')
+                  void createPage({ workspaceId: selected.id }).then(onOpen).catch((error: Error) => setError(error.message))
+                }}
+              />
+            </section>
+          )}
+          {error && <p role="alert" className="px-2 py-2 text-danger">{error}</p>}
 
-      <footer className="flex flex-col border-t border-line px-3 pt-[13px] pb-[max(13px,env(safe-area-inset-bottom))]">
+          {favourites.length > 0 && (
+            <div className="mt-3">
+              <SectionLabel>Favourites</SectionLabel>
+              <PageTree nodes={favourites} openId={openId} onOpen={onOpen} expanded={expandedFavourites} onToggleExpand={toggleExpandedFavourite} draggable={false} />
+            </div>
+          )}
+        </nav>
+      </div>
+
+      <footer className={`flex shrink-0 flex-col px-3 pt-[13px] pb-[max(13px,env(safe-area-inset-bottom))] ${floating ? panelClass : 'border-t border-line'}`}>
         <SidebarAction
           icon="search"
           label="Search"
           current={false}
           onClick={onOpenSearch}
-          shortcut={searchShortcut}
+          shortcut={shortcuts.search}
+          title={`Search notes and spaces (${shortcuts.search})`}
+          ariaKeyShortcuts={SIDEBAR_ARIA_SHORTCUTS.search}
+          hasPopup="dialog"
         />
         <SidebarAction
           icon="settings"
           label="Settings"
           current={view === 'settings'}
           onClick={() => onOpenView('settings')}
+          shortcut={shortcuts.settings}
+          title={`Settings (${shortcuts.settings})`}
+          ariaKeyShortcuts={SIDEBAR_ARIA_SHORTCUTS.settings}
         />
         <SidebarAction
           icon="trash"
           label="Trash"
           current={view === 'trash'}
           onClick={() => onOpenView('trash')}
+          shortcut={shortcuts.trash}
+          title={`Trash (${shortcuts.trash})`}
+          ariaKeyShortcuts={SIDEBAR_ARIA_SHORTCUTS.trash}
         />
       </footer>
     </div>
@@ -173,11 +195,21 @@ export function Sidebar({
   )
 }
 
-function AddPage({ onClick }: { onClick: () => void }) {
+function AddPage({
+  onClick,
+  shortcut,
+  ariaKeyShortcuts,
+}: {
+  onClick: () => void
+  shortcut: string
+  ariaKeyShortcuts: string
+}) {
   return (
     <button
       type="button"
       onClick={onClick}
+      title={`Add page (${shortcut})`}
+      aria-keyshortcuts={ariaKeyShortcuts}
       // Lines up with the pages above it, the plus sitting where each page's
       // icon sits.
       className="my-px flex w-full items-center gap-1.5 rounded-md py-1 pl-1.5 pr-1 text-[14.5px] text-faint transition-colors hover:bg-[var(--hover)] hover:text-muted pointer-coarse:text-[16px]"
@@ -186,6 +218,7 @@ function AddPage({ onClick }: { onClick: () => void }) {
         <Icon name="plus" size={15} strokeWidth={2} />
       </span>
       <span className="flex-1 text-left">Add page</span>
+      <kbd className="pr-1 font-sans text-[11.5px] text-faint opacity-60 pointer-coarse:hidden" aria-hidden="true">{shortcut}</kbd>
     </button>
   )
 }
@@ -204,21 +237,27 @@ function SidebarAction({
   current,
   onClick,
   shortcut,
+  title,
+  ariaKeyShortcuts,
+  hasPopup,
 }: {
   icon: IconName
   label: string
   current: boolean
   onClick: () => void
   shortcut?: string
+  title?: string
+  ariaKeyShortcuts?: string
+  hasPopup?: 'dialog'
 }) {
   return (
     <button
       type="button"
       onClick={onClick}
       aria-current={current ? 'page' : undefined}
-      title={shortcut ? `Search notes and spaces (${shortcut})` : undefined}
-      aria-keyshortcuts={shortcut ? 'Meta+K Control+K' : undefined}
-      aria-haspopup={shortcut ? 'dialog' : undefined}
+      title={title}
+      aria-keyshortcuts={ariaKeyShortcuts}
+      aria-haspopup={hasPopup}
       // Spaced as the page rows above are, the icon in the same slot. The
       // footer is a column, so the margins add up to the rows' 2px gap.
       className={`my-px flex w-full items-center gap-1.5 rounded-md py-1 pl-1.5 pr-1 text-[14.5px] text-muted transition-colors pointer-coarse:text-[16px] ${
@@ -229,7 +268,7 @@ function SidebarAction({
         <Icon name={icon} size={15} className="text-muted" />
       </span>
       <span className="flex-1 text-left">{label}</span>
-      {shortcut && <kbd className="pr-1 font-sans text-[11.5px] text-faint pointer-coarse:hidden" aria-hidden="true">{shortcut}</kbd>}
+      {shortcut && <kbd className="pr-1 font-sans text-[11.5px] text-faint opacity-60 pointer-coarse:hidden" aria-hidden="true">{shortcut}</kbd>}
     </button>
   )
 }

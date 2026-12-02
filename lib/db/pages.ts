@@ -5,8 +5,27 @@ import { restoreWorkspaceForPage } from './workspaces'
 import { PAGE_FIELDS, type PageField, type PageRow } from './schema'
 import { forgetEditedTimes, writeEditedAt } from './editedAt'
 import { forgetSearchTexts, writeSearchText } from './searchText'
-import { DOC_FIELD, forgetDocs, notifyLocalEdit, openDoc, readPlainText, readTitle } from './ydoc'
+import { DOC_FIELD, forgetDocs, isBlankDocument, notifyLocalEdit, openDoc, readPlainText, readTitle, refreshFromDisk } from './ydoc'
 import { newId } from '@/lib/util/id'
+
+interface UntouchedSnapshot {
+  workspaceId: string
+  parentId: string
+  sortKey: string
+}
+
+/** Blank pages newly created on this device that the user has not yet left.
+ *  Scoped per database so signing out or switching accounts never mixes them. */
+const untouchedPages = new WeakMap<JottrDB, Map<string, UntouchedSnapshot>>()
+
+function untouchedMap(database: JottrDB) {
+  let map = untouchedPages.get(database)
+  if (!map) {
+    map = new Map()
+    untouchedPages.set(database, map)
+  }
+  return map
+}
 
 function db() {
   const database = activeDatabase()
@@ -79,6 +98,7 @@ export async function createPage(options: { id?: string; parentId?: string; titl
   const parentId = options.parentId ?? ''
   const parent = parentId ? await db().pages.get(parentId) : undefined
   if (parentId && (!parent || parent.deletedAt)) throw new Error('Parent page is no longer available.')
+  if (parent?.isLocked) throw new Error('Unlock this note before adding a subpage.')
   const fallback = options.workspaceId || parent ? undefined : await db().workspaces.filter((row) => !row.deletedAt && !row.purgedAt).first()
   const defaultId = defaultWorkspaceId(db())
   const initial = await db().workspaces.get(defaultId)
@@ -99,6 +119,7 @@ export async function createPage(options: { id?: string; parentId?: string; titl
     parentId,
     sortKey: generateKeyBetween(last?.sortKey ?? null, null),
     isFavorite: 0,
+    isLocked: 0,
     deletedAt: 0,
     createdAt: now,
     updatedAt: now,
@@ -110,11 +131,12 @@ export async function createPage(options: { id?: string; parentId?: string; titl
     origin: 'local',
   }
 
-  await db().transaction('rw', [db().pages, db().docStates, db().workspaces], async () => {
-    const current = await db().workspaces.get(workspaceId)
+  const database = db()
+  await database.transaction('rw', [database.pages, database.docStates, database.workspaces], async () => {
+    const current = await database.workspaces.get(workspaceId)
     if (!current || current.deletedAt || current.purgedAt) throw new Error('Space is no longer available.')
-    await db().pages.add(page)
-    await db().docStates.put({
+    await database.pages.add(page)
+    await database.docStates.put({
       pageId: id, snapshot: new Uint8Array(), version: 0, dirty: 1, edits: 0,
     })
   })
@@ -127,10 +149,66 @@ export async function createPage(options: { id?: string; parentId?: string; titl
         titleNode.insert(0, [new Y.XmlText(options.title!)])
       })
     }
+  } else {
+    untouchedMap(database).set(id, {
+      workspaceId: page.workspaceId,
+      parentId: page.parentId,
+      sortKey: page.sortKey,
+    })
   }
 
   notifyLocalEdit('structure')
   return id
+}
+
+async function isStillUntouched(database: JottrDB, pageId: string, initial: UntouchedSnapshot): Promise<boolean> {
+  const page = await database.pages.get(pageId)
+  if (!page) return false
+  if (
+    page.deletedAt > 0 ||
+    page.title !== '' ||
+    page.isFavorite ||
+    page.isLocked ||
+    page.workspaceId !== initial.workspaceId ||
+    page.parentId !== initial.parentId ||
+    page.sortKey !== initial.sortKey
+  ) {
+    return false
+  }
+  const child = await database.pages.where('parentId').equals(pageId).first()
+  if (child) return false
+
+  const handle = await openDoc(pageId)
+  await refreshFromDisk(handle)
+  return isBlankDocument(handle.doc)
+}
+
+/** Permanently deletes any newly created blank page the user has navigated away
+ *  from without doing anything to it (straight delete, bypassing the trash).
+ *  Leaves `keepPageId` (the page currently open) alone. */
+export async function discardUntouchedPages(keepPageId: string | null): Promise<string[]> {
+  const database = activeDatabase()
+  if (!database) return []
+  const tracked = untouchedPages.get(database)
+  if (!tracked || tracked.size === 0) return []
+
+  const candidates: Array<[string, UntouchedSnapshot]> = []
+  for (const [id, initial] of tracked) {
+    if (id === keepPageId) continue
+    tracked.delete(id)
+    candidates.push([id, initial])
+  }
+  if (candidates.length === 0) return []
+
+  const toPurge: string[] = []
+  for (const [id, initial] of candidates) {
+    if (await isStillUntouched(database, id, initial)) {
+      toPurge.push(id)
+    }
+  }
+  if (toPurge.length === 0 || activeDatabase() !== database) return []
+  await purge(toPurge)
+  return toPurge
 }
 
 /** Mirrors the document back onto the row the sidebar reads, and into the
@@ -156,6 +234,14 @@ export async function toggleFavorite(pageId: string) {
   const page = await db().pages.get(pageId)
   if (!page) return
   await touch(pageId, { isFavorite: page.isFavorite ? 0 : 1 })
+}
+
+export async function setPageLocked(pageId: string, locked: boolean) {
+  const page = await db().pages.get(pageId)
+  if (!page) return
+  const next: 0 | 1 = locked ? 1 : 0
+  if ((page.isLocked ?? 0) === next) return
+  await touch(pageId, { isLocked: next })
 }
 
 export async function movePage(pageId: string, parentId: string, index: number) {
@@ -273,7 +359,9 @@ async function descendantsOf(pageId: string, follow: (page: PageRow) => boolean)
  *  stays coherent, and everything is restorable. A child already in the trash
  *  keeps its own deletion, so restoring the parent leaves it there. */
 export async function trashPage(pageId: string) {
-  const live = await descendantsOf(pageId, (page) => page.deletedAt === 0)
+  const page = await db().pages.get(pageId)
+  if (!page || page.isLocked) return
+  const live = await descendantsOf(pageId, (child) => child.deletedAt === 0)
   await touch([pageId, ...live], { deletedAt: Date.now() })
 }
 
@@ -327,6 +415,8 @@ async function purge(ids: string[]) {
  *  device deleted them for good. */
 export async function forgetPages(database: JottrDB, ids: string[]) {
   if (ids.length === 0) return
+  const tracked = untouchedPages.get(database)
+  if (tracked) for (const id of ids) tracked.delete(id)
   await database.transaction(
     'rw',
     [database.pages, database.docStates, database.docUpdates, database.meta],

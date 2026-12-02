@@ -91,7 +91,10 @@ export function Popover({
       setOpen(false)
     }
     const onKey = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') setOpen(false)
+      if (event.key === 'Escape') {
+        event.preventDefault()
+        setOpen(false)
+      }
     }
     document.addEventListener('pointerdown', onPointerDown)
     document.addEventListener('keydown', onKey)
@@ -134,20 +137,23 @@ export function MenuItem({
   tone = 'default',
   icon,
   checked,
+  disabled = false,
 }: {
   children: React.ReactNode
   onClick: () => void
   tone?: 'default' | 'danger'
   icon?: React.ReactNode
   checked?: boolean
+  disabled?: boolean
 }) {
   return (
     <button
       type="button"
       role={checked === undefined ? 'menuitem' : 'menuitemradio'}
       aria-checked={checked}
+      disabled={disabled}
       onClick={onClick}
-      className={`flex w-full cursor-default items-center gap-3 rounded-md px-2 py-1.5 text-left transition-colors hover:bg-[var(--hover)] focus-visible:bg-[var(--hover)] focus:outline-none ${
+      className={`flex w-full items-center gap-3 rounded-md px-2 py-1.5 text-left transition-colors hover:bg-[var(--hover)] focus-visible:bg-[var(--hover)] focus:outline-none disabled:pointer-events-none disabled:opacity-50 pointer-coarse:py-2 ${
         tone === 'danger' ? 'text-danger' : 'text-ink'
       }`}
     >

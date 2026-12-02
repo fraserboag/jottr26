@@ -18,6 +18,9 @@ export interface PageRow {
    *  holds. Missing on rows written before favourites came back, which reads
    *  as not a favourite. */
   isFavorite?: 0 | 1
+  /** Not indexed: prevents editing, trashing, or adding subpages until
+   *  explicitly unlocked. Missing on older rows, which reads as unlocked. */
+  isLocked?: 0 | 1
   /** Epoch ms, or 0 when the page is not in the trash. */
   deletedAt: number
   createdAt: number
@@ -45,7 +48,7 @@ export interface PageRow {
 }
 
 /** The metadata a device can change and push. */
-export const PAGE_FIELDS = ['title', 'parentId', 'sortKey', 'isFavorite', 'deletedAt', 'workspaceId', 'workspaceDeletionId'] as const
+export const PAGE_FIELDS = ['title', 'parentId', 'sortKey', 'isFavorite', 'isLocked', 'deletedAt', 'workspaceId', 'workspaceDeletionId'] as const
 export type PageField = (typeof PAGE_FIELDS)[number]
 
 export type WorkspaceField = 'name' | 'sortKey'

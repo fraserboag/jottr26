@@ -29,6 +29,7 @@ create table if not exists public.pages (
 alter table public.pages add column if not exists purged_at timestamptz;
 
 alter table public.pages add column if not exists is_favorite boolean not null default false;
+alter table public.pages add column if not exists is_locked boolean not null default false;
 
 -- Workspaces live within an account. Its auth UUID is the stable identity of
 -- the initial Pages workspace. The page trigger resolves legacy inserts.

@@ -42,6 +42,7 @@ interface PageRecord {
   parent_id: string | null
   sort_key: string
   is_favorite?: boolean
+  is_locked?: boolean
   deleted_at: string | null
   purged_at?: string | null
   created_at: string

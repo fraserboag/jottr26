@@ -506,18 +506,18 @@ body {
   transition: background 150ms, box-shadow 150ms;
 }
 @media (hover: hover) {
-  .ProseMirror div[data-type="subpages"] :is(li, .subpages-group-head):is(:hover, :focus-within) {
+  .ProseMirror div[data-type="subpages"] :is(li, .subpages-group-head):is(:hover, :focus-within, :has([data-open])) {
     background: var(--hover);
     box-shadow: 0 0 0 2px var(--hover);
   }
 }
-/* Shown on hover or keyboard focus; on touch screens they stay visible,
-   a little faded. */
+/* Shown on hover, keyboard focus, or while a row menu is open; on touch
+   screens they stay visible, a little faded until opened. */
 @media (pointer: coarse) {
   .ProseMirror div[data-type="subpages"] > .subpages-box {
     padding-right: 12px;
   }
-  .ProseMirror div[data-type="subpages"] .subpages-row-actions {
+  .ProseMirror div[data-type="subpages"] .subpages-row-actions > button:not([data-open]):not([data-busy]) {
     opacity: 0.4;
   }
 }
@@ -526,7 +526,7 @@ body {
     opacity: 0;
     transition: opacity 150ms;
   }
-  .ProseMirror div[data-type="subpages"] :is(li, .subpages-group-head):is(:hover, :focus-within) > .subpages-row-actions {
+  .ProseMirror div[data-type="subpages"] :is(li, .subpages-group-head):is(:hover, :focus-within, :has([data-open]), :has([data-busy])) > .subpages-row-actions {
     opacity: 1;
   }
 }
@@ -593,7 +593,7 @@ body {
 .ProseMirror div[data-type="accordion"] {
   display: grid;
   grid-template-columns: minmax(0, max-content) auto 1fr;
-  column-gap: 2px;
+  column-gap: 6px;
   align-items: start;
   margin: 2px 0 8px;
 }
@@ -613,12 +613,12 @@ body {
   position: relative;
   grid-column: 2;
   grid-row: 1;
-  margin-top: calc((var(--body-leading) * 1em - 20px) / 2 + 1px);
+  margin-top: calc((var(--body-leading) * 1em - 18px) / 2 + 1px);
   display: grid;
   place-items: center;
-  width: 20px;
-  height: 20px;
-  border-radius: 5px;
+  width: 18px;
+  height: 18px;
+  border-radius: 4px;
   color: var(--text-muted);
   cursor: pointer;
   transition: background 120ms ease;
@@ -628,7 +628,7 @@ body {
   position: absolute;
   /* Reaches out above, below and to the right, but only across the gap on
      the left, so a click at the end of the heading still lands in its text. */
-  inset: -6px -8px -6px -2px;
+  inset: -7px -9px -7px -6px;
 }
 .ProseMirror div[data-type="accordion"] > .accordion-toggle:hover {
   background: var(--hover);
@@ -668,15 +668,15 @@ body {
   min-height: 1lh;
 }
 .ProseMirror li > div[data-type="accordion"] > .accordion-toggle {
-  margin-top: calc((1lh - 20px) / 2);
+  margin-top: calc((1lh - 18px) / 2);
 }
 /* A Title heading's line is taller by the title's scale, so the chevron comes
    down with it to stay centred on the line. */
 .ProseMirror div[data-type="accordion"]:has(> .accordion-content > div[data-type="accordionTitle"][data-title="true"]) > .accordion-toggle {
-  margin-top: calc((var(--body-leading) * var(--title-scale) * 1em - 20px) / 2 + 1px);
+  margin-top: calc((var(--body-leading) * var(--title-scale) * 1em - 18px) / 2 + 1px);
 }
 .ProseMirror li > div[data-type="accordion"]:has(> .accordion-content > div[data-type="accordionTitle"][data-title="true"]) > .accordion-toggle {
-  margin-top: calc((1lh * var(--title-scale) - 20px) / 2);
+  margin-top: calc((1lh * var(--title-scale) - 18px) / 2);
 }
 .ProseMirror code {
   font-family: var(--font-mono);
@@ -822,6 +822,13 @@ body {
    shows the resize cursor instead of a caret. */
 .ProseMirror.resize-cursor {
   cursor: col-resize;
+}
+
+.ProseMirror[data-locked="true"] .column-resize-handle {
+  display: none;
+}
+.ProseMirror[data-locked="true"].resize-cursor {
+  cursor: default;
 }
 
 /* Finance mode. Amounts line up on the decimal point, which is the whole

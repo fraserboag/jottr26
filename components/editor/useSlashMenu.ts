@@ -56,7 +56,12 @@ export function useSlashMenu() {
           slashRef.current.command(item)
           return true
         }
-        // Escape is the suggestion's own: it closes the menu, through onExit.
+        if (event.key === 'Escape') {
+          // Stop the workspace's Escape handler from also deselecting the note.
+          event.stopPropagation()
+          // Escape is the suggestion's own: it closes the menu, through onExit.
+          return false
+        }
         return false
       },
       onExit: () => setSlash(null),
