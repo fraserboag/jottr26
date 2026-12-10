@@ -1,8 +1,8 @@
-import { createChainableState, type Editor } from '@tiptap/core'
+import { createChainableState } from '@tiptap/core'
 import { ListItem as BaseListItem } from '@tiptap/extension-list'
 import { Fragment, Slice, type Node } from '@tiptap/pm/model'
-import { TextSelection, type Command, type Transaction } from '@tiptap/pm/state'
-import { sinkListItem } from '@tiptap/pm/schema-list'
+import { TextSelection, type Command, type EditorState, type Transaction } from '@tiptap/pm/state'
+import { liftListItem, sinkListItem } from '@tiptap/pm/schema-list'
 import { canJoin, ReplaceAroundStep } from '@tiptap/pm/transform'
 import { pm, removeBlockToAbove } from './helpers'
 
@@ -150,12 +150,32 @@ export function sinkFromFirstItem(): Command {
   }
 }
 
+/** Indent the selected list item(s), using the same rules as Tab: joining
+ *  adjacent lists of the same kind, nesting the rest under the first when a
+ *  multi-item selection starts at the top, or falling back to stock sink. */
+export const indentListItem: Command = (state, dispatch) => {
+  const item = state.schema.nodes[LIST_ITEM]
+  if (!item) return false
+  return (
+    sinkAcrossAdjacentLists()(state, dispatch) ||
+    sinkFromFirstItem()(state, dispatch) ||
+    sinkListItem(item)(state, dispatch)
+  )
+}
+
+/** Outdent the selected list item(s), matching Shift-Tab. */
+export const outdentListItem: Command = (state, dispatch) => {
+  const item = state.schema.nodes[LIST_ITEM]
+  if (!item) return false
+  return liftListItem(item)(state, dispatch)
+}
+
 /** Whether the selection starts inside a list item. Tab and Shift-Tab there
  *  are the list's even when the item can go no further in or out — the first
  *  item of a list, with nothing above to go under — rather than falling
  *  through to the browser, which moves focus out of the page. */
-function inListItem(editor: Editor) {
-  const { $from } = editor.state.selection
+function inListItem(state: EditorState) {
+  const { $from } = state.selection
   for (let depth = $from.depth; depth > 0; depth--) {
     if ($from.node(depth).type.name === LIST_ITEM) return true
   }
@@ -167,14 +187,15 @@ export const ListItem = BaseListItem.extend({
 
   addKeyboardShortcuts() {
     const enter = pm(this.editor, enterNestedList())
-    const tab = pm(this.editor, sinkAcrossAdjacentLists(), sinkFromFirstItem())
+    const indent = pm(this.editor, indentListItem)
+    const outdent = pm(this.editor, outdentListItem)
     // Asked first, since editor.commands dispatches even when the command
     // declines, and outside a list these decline on every press.
     const { editor, name } = this
     return {
       Enter: () => enter() || (editor.can().splitListItem(name) && editor.commands.splitListItem(name)),
-      Tab: () => tab() || (editor.can().sinkListItem(name) && editor.commands.sinkListItem(name)) || inListItem(editor),
-      'Shift-Tab': () => (editor.can().liftListItem(name) && editor.commands.liftListItem(name)) || inListItem(editor),
+      Tab: () => indent() || inListItem(editor.state),
+      'Shift-Tab': () => outdent() || inListItem(editor.state),
       Backspace: pm(this.editor, backspaceNestedItem(), backspaceAfterList()),
     }
   },

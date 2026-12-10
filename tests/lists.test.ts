@@ -3,7 +3,15 @@ import { describe, it } from 'node:test'
 import { getExtensionField, getSchemaTypeByName, type KeyboardShortcutCommand } from '@tiptap/core'
 import { EditorState, TextSelection } from '@tiptap/pm/state'
 import type { Node } from '@tiptap/pm/model'
-import { backspaceNestedItem, enterNestedList, nestedList, sinkAcrossAdjacentLists, sinkFromFirstItem } from '@/components/editor/extensions/lists'
+import {
+  backspaceNestedItem,
+  enterNestedList,
+  indentListItem,
+  nestedList,
+  outdentListItem,
+  sinkAcrossAdjacentLists,
+  sinkFromFirstItem,
+} from '@/components/editor/extensions/lists'
 import { headlessEditor, pageSchema as schema, paragraph, run } from './editor'
 
 function list(type: string, ...items: Node[][]) {
@@ -285,6 +293,51 @@ describe('Tab in a list item that can go no further', () => {
     const before = instance.state.doc
     assert.equal(keys.Tab({ editor: instance }), true)
     assert.ok(instance.state.doc.eq(before), 'the list is left as it was')
+  })
+})
+
+describe('indentListItem and outdentListItem commands', () => {
+  it('report false outside a list', () => {
+    const start = caretAfter('plain', paragraph('plain'))
+    assert.equal(indentListItem(start), false)
+    assert.equal(outdentListItem(start), false)
+  })
+
+  it('disable indent on the first item while still allowing outdent to a paragraph', () => {
+    const start = caretAfter('first', list('bulletList', [paragraph('first')], [paragraph('second')]))
+    assert.equal(indentListItem(start), false)
+    assert.equal(outdentListItem(start), true)
+    const { state, applied } = run(start, outdentListItem)
+    assert.equal(applied, true)
+    state.doc.check()
+    assert.equal(state.doc.child(1).type.name, 'paragraph')
+    assert.equal(state.doc.child(1).textContent, 'first')
+  })
+
+  it('indent and outdent a later item', () => {
+    const start = caretAfter('second', list('bulletList', [paragraph('first')], [paragraph('second')]))
+    assert.equal(indentListItem(start), true)
+    assert.equal(outdentListItem(start), true)
+    const indented = run(start, indentListItem)
+    assert.equal(indented.applied, true)
+    assert.deepEqual(outlineOf(indented.state.doc.child(1)), ['first', '  second'])
+    const outdented = run(indented.state, outdentListItem)
+    assert.equal(outdented.applied, true)
+    assert.ok(outdented.state.doc.eq(start.doc))
+  })
+
+  it('indent across adjacent lists and from a multi-item selection starting at the first item', () => {
+    const adjacent = caretAfter('b', list('bulletList', [paragraph('a')]), list('bulletList', [paragraph('b')]))
+    assert.equal(indentListItem(adjacent), true)
+    const joined = run(adjacent, indentListItem)
+    assert.equal(joined.applied, true)
+    assert.deepEqual(outlineOf(joined.state.doc.child(1)), ['a', '  b'])
+
+    const multi = selecting('a', 'b', list('orderedList', [paragraph('a')], [paragraph('b')], [paragraph('c')]))
+    assert.equal(indentListItem(multi), true)
+    const nested = run(multi, indentListItem)
+    assert.equal(nested.applied, true)
+    assert.deepEqual(outlineOf(nested.state.doc.child(1)), ['a', '  b', 'c'])
   })
 })
 

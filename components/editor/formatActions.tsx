@@ -76,11 +76,10 @@ export function useLinkEditing(editor: Editor) {
   }
 }
 
-const MARKS: Array<{ icon: IconName; label: string; flag: keyof FormatFlags; toggle: (editor: Editor) => void }> = [
+const TEXT_MARKS: Array<{ icon: IconName; label: string; flag: keyof FormatFlags; toggle: (editor: Editor) => void }> = [
   { icon: 'bold', label: 'Bold', flag: 'bold', toggle: (editor) => editor.chain().focus().toggleBold().run() },
   { icon: 'italic', label: 'Italic', flag: 'italic', toggle: (editor) => editor.chain().focus().toggleItalic().run() },
   { icon: 'strike', label: 'Strikethrough', flag: 'strike', toggle: (editor) => editor.chain().focus().toggleStrike().run() },
-  { icon: 'code', label: 'Inline code', flag: 'code', toggle: (editor) => editor.chain().focus().toggleCode().run() },
 ]
 
 const BLOCKS: Array<{ icon: IconName; label: string; flag: keyof FormatFlags; toggle: (editor: Editor) => void }> = [
@@ -89,8 +88,25 @@ const BLOCKS: Array<{ icon: IconName; label: string; flag: keyof FormatFlags; to
   { icon: 'listOrdered', label: 'Numbered list', flag: 'ordered', toggle: (editor) => editor.chain().focus().toggleOrderedList().run() },
 ]
 
-/** Inline mark and link buttons, shared by both formatting toolbars. */
-export function MarkButtons({
+/** Core text formatting buttons (bold, italic, strikethrough). */
+export function TextMarkButtons({ editor, flags }: { editor: Editor; flags: FormatFlags }) {
+  return (
+    <>
+      {TEXT_MARKS.map((mark) => (
+        <ToolButton
+          key={mark.flag}
+          icon={mark.icon}
+          label={mark.label}
+          active={flags[mark.flag]}
+          onClick={() => mark.toggle(editor)}
+        />
+      ))}
+    </>
+  )
+}
+
+/** Secondary inline buttons (inline code, link, link to a new subpage). */
+export function SecondaryMarkButtons({
   editor,
   pageId,
   flags,
@@ -110,15 +126,12 @@ export function MarkButtons({
 
   return (
     <>
-      {MARKS.map((mark) => (
-        <ToolButton
-          key={mark.flag}
-          icon={mark.icon}
-          label={mark.label}
-          active={flags[mark.flag]}
-          onClick={() => mark.toggle(editor)}
-        />
-      ))}
+      <ToolButton
+        icon="code"
+        label="Inline code"
+        active={flags.code}
+        onClick={() => editor.chain().focus().toggleCode().run()}
+      />
       <ToolButton
         icon="link"
         label="Link"
@@ -136,6 +149,22 @@ export function MarkButtons({
         disabled={touch && !selected}
         onClick={() => linkToNewSubpage(editor, pageId, openPage)}
       />
+    </>
+  )
+}
+
+/** Inline mark and link buttons, shown together in the desktop bubble menu. */
+export function MarkButtons(props: {
+  editor: Editor
+  pageId: string
+  flags: FormatFlags
+  onLink: () => void
+  selected?: boolean
+}) {
+  return (
+    <>
+      <TextMarkButtons editor={props.editor} flags={props.flags} />
+      <SecondaryMarkButtons {...props} />
     </>
   )
 }

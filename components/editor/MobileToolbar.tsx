@@ -4,9 +4,10 @@ import { useEffect, useLayoutEffect, useRef } from 'react'
 import type { Editor } from '@tiptap/core'
 import { useEditorState } from '@tiptap/react'
 import { ToolButton } from '@/components/ui/ToolButton'
-import { BlockButtons, MarkButtons, formatFlags, useLinkEditing } from './formatActions'
+import { BlockButtons, SecondaryMarkButtons, TextMarkButtons, formatFlags, useLinkEditing } from './formatActions'
 import { LinkPicker } from './LinkPicker'
 import { deleteLine } from './extensions/deleteLine'
+import { indentListItem, outdentListItem } from './extensions/lists'
 import { SlashList } from './SlashMenu'
 import { useSlashMenu } from './useSlashMenu'
 import { TableControls, useTableState } from './TableMenu'
@@ -49,11 +50,15 @@ export function MobileToolbar({ editor, pageId }: { editor: Editor; pageId: stri
       // and a code block takes none either.
       hidden: instance.isActive('title') || instance.isActive('codeBlock'),
       selected: !instance.state.selection.empty,
+      canIndent: indentListItem(instance.state),
+      canOutdent: outdentListItem(instance.state),
       canDelete: deleteLine(instance.state),
       canUndo: instance.can().undo(),
       canRedo: instance.can().redo(),
     }),
   })
+
+  const inList = state.canIndent || state.canOutdent
 
   // The link field takes focus from the page while it is open, so it has to
   // keep the bar up on its own. The block menu opens wherever '/' was typed,
@@ -259,14 +264,25 @@ export function MobileToolbar({ editor, pageId }: { editor: Editor; pageId: stri
             className="scroll-fade flex items-center gap-0.5 overflow-x-auto py-1 pl-1.5 [scrollbar-width:none] after:w-1 after:shrink-0 after:content-['']"
           >
             <ToolButton icon="slash" label="Insert block" onClick={openBlocks} />
+            {inList && (
+              <>
+                <span className={SEPARATOR} />
+                <ToolButton
+                  icon="outdent"
+                  label="Outdent"
+                  disabled={!state.canOutdent}
+                  onClick={() => editor.chain().focus().command(({ state, dispatch }) => outdentListItem(state, dispatch)).run()}
+                />
+                <ToolButton
+                  icon="indent"
+                  label="Indent"
+                  disabled={!state.canIndent}
+                  onClick={() => editor.chain().focus().command(({ state, dispatch }) => indentListItem(state, dispatch)).run()}
+                />
+              </>
+            )}
             <span className={SEPARATOR} />
-            <MarkButtons
-              editor={editor}
-              pageId={pageId}
-              flags={state}
-              onLink={link.start}
-              selected={state.selected}
-            />
+            <TextMarkButtons editor={editor} flags={state} />
             <span className={SEPARATOR} />
             <ToolButton
               icon="trash"
@@ -278,6 +294,14 @@ export function MobileToolbar({ editor, pageId }: { editor: Editor; pageId: stri
             <ToolButton icon="redo" label="Redo" disabled={!state.canRedo} onClick={() => editor.chain().focus().redo().run()} />
             <span className={SEPARATOR} />
             <BlockButtons editor={editor} flags={state} />
+            <span className={SEPARATOR} />
+            <SecondaryMarkButtons
+              editor={editor}
+              pageId={pageId}
+              flags={state}
+              onLink={link.start}
+              selected={state.selected}
+            />
           </div>
         </>
       )}
