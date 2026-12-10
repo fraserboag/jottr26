@@ -151,15 +151,6 @@ export function Workspace() {
 
   const byId = useMemo(() => new Map(activePages.map((page) => [page.id, page])), [activePages])
   const page = openId ? (byId.get(openId) ?? null) : null
-  const pageSpace = useMemo(
-    () => (page ? noteWorkspaces.active.find((row) => row.id === page.workspaceId) ?? null : null),
-    [page, noteWorkspaces.active],
-  )
-  const openSpaceRoot = useCallback(() => {
-    if (!page) return
-    open(null, { workspaceId: page.workspaceId })
-    setSidebarOpen(true)
-  }, [page, open, setSidebarOpen])
   // An empty trash gets the empty state rather than a title over nothing. It
   // waits for the query, so a full trash never flashes as an empty one.
   const trashEmpty = !page && view === 'trash' && trashed !== undefined && visibleTrash.length === 0
@@ -381,13 +372,7 @@ export function Workspace() {
                     wide && sidebarOpen ? 'pl-2' : 'pl-10'
                   }`}
                 >
-                  <Breadcrumb
-                    space={pageSpace}
-                    trail={trail}
-                    onOpen={openPage}
-                    onOpenSpace={openSpaceRoot}
-                    truncate={wide}
-                  />
+                  {trail.length > 1 && <Breadcrumb trail={trail} onOpen={openPage} truncate={wide} />}
                   <div className="ml-auto flex shrink-0 items-center gap-1.5">
                     {page.isLocked === 1 && (
                       <button
