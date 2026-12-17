@@ -242,7 +242,7 @@ export function SearchDialog({ pages, onOpen, onClose }: {
                 {row.description && <span className="block truncate text-[11.5px] text-faint pointer-coarse:text-[12.5px]" title={row.description}>{row.description}</span>}
               </span>
               {row.kind === 'page' && row.page.isLocked === 1 && <Icon name="lock" size={13} className="text-faint" />}
-              {row.kind === 'page' && row.page.isFavorite === 1 && <Icon name="star" size={13} filled className="text-star" />}
+              {row.kind === 'page' && row.page.isStarred === 1 && <Icon name="star" size={13} filled className="text-star" />}
             </button>
           </div>
         ))}

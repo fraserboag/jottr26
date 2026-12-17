@@ -14,8 +14,8 @@ interface TreeProps {
   onOpen: (id: string) => void
   expanded: ReadonlySet<string>
   onToggleExpand: (id: string) => void
-  /** Off for the favourites, where dragging a row would move the page itself
-   *  rather than reorder the favourites. */
+  /** Off for the starred section, where dragging a row would move the page itself
+   *  rather than reorder the starred pages. */
   draggable?: boolean
   depth?: number
   onDropError?: (message: string) => void

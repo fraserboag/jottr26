@@ -880,7 +880,7 @@ export class SyncEngine {
             title: row.title,
             parentId: row.parent_id ?? '',
             sortKey: row.sort_key,
-            isFavorite: row.is_favorite ? 1 : 0,
+            isStarred: row.is_favorite ? 1 : 0,
             isLocked: row.is_locked ? 1 : 0,
             deletedAt: row.deleted_at ? Date.parse(row.deleted_at) : 0,
           }
@@ -1293,7 +1293,7 @@ export class SyncEngine {
         ...(fields.has('title') && { title: page.title }),
         ...(fields.has('parentId') && { parent_id: page.parentId || null }),
         ...(fields.has('sortKey') && { sort_key: page.sortKey }),
-        ...(fields.has('isFavorite') && { is_favorite: page.isFavorite === 1 }),
+        ...(fields.has('isStarred') && { is_favorite: page.isStarred === 1 }),
         ...(fields.has('isLocked') && { is_locked: page.isLocked === 1 }),
         ...(fields.has('workspaceDeletionId') && { workspace_deletion_id: page.workspaceDeletionId || null }),
         ...(fields.has('deletedAt') && {

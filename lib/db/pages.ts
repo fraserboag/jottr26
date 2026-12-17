@@ -118,7 +118,7 @@ export async function createPage(options: { id?: string; parentId?: string; titl
     title: options.title ?? '',
     parentId,
     sortKey: generateKeyBetween(last?.sortKey ?? null, null),
-    isFavorite: 0,
+    isStarred: 0,
     isLocked: 0,
     deletedAt: 0,
     createdAt: now,
@@ -167,7 +167,7 @@ async function isStillUntouched(database: JottrDB, pageId: string, initial: Unto
   if (
     page.deletedAt > 0 ||
     page.title !== '' ||
-    page.isFavorite ||
+    page.isStarred ||
     page.isLocked ||
     page.workspaceId !== initial.workspaceId ||
     page.parentId !== initial.parentId ||
@@ -230,10 +230,10 @@ export async function refreshDerived(pageId: string) {
   if (handle.editedAt) await writeEditedAt(db(), pageId, handle.editedAt)
 }
 
-export async function toggleFavorite(pageId: string) {
+export async function toggleStarred(pageId: string) {
   const page = await db().pages.get(pageId)
   if (!page) return
-  await touch(pageId, { isFavorite: page.isFavorite ? 0 : 1 })
+  await touch(pageId, { isStarred: page.isStarred ? 0 : 1 })
 }
 
 export async function setPageLocked(pageId: string, locked: boolean) {

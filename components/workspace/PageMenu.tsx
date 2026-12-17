@@ -3,7 +3,7 @@
 import { createContext, useContext, useEffect, useRef, type KeyboardEvent, type RefObject } from 'react'
 import { Icon } from '@/components/ui/Icon'
 import { MenuItem, MenuSeparator, Popover } from '@/components/ui/Popover'
-import { setPageLocked, toggleFavorite, trashPage } from '@/lib/db/pages'
+import { setPageLocked, toggleStarred, trashPage } from '@/lib/db/pages'
 import type { PageRow } from '@/lib/db/schema'
 
 type InitialFocus = 'first' | 'last' | null
@@ -247,16 +247,16 @@ function PageMenuItems({
             name="star"
             size={16}
             strokeWidth={1.8}
-            filled={page.isFavorite === 1}
-            className={page.isFavorite === 1 ? 'text-star' : 'text-muted'}
+            filled={page.isStarred === 1}
+            className={page.isStarred === 1 ? 'text-star' : 'text-muted'}
           />
         }
         onClick={() => {
           close()
-          void toggleFavorite(page.id)
+          void toggleStarred(page.id)
         }}
       >
-        {page.isFavorite ? 'Remove from favourites' : 'Add to favourites'}
+        {page.isStarred ? 'Unstar' : 'Star'}
       </MenuItem>
       <MenuItem
         icon={<Icon name={locked ? 'unlock' : 'lock'} size={16} strokeWidth={1.8} className="text-muted" />}

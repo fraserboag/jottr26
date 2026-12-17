@@ -11,7 +11,7 @@ const {
   discardUntouchedPages,
   movePage,
   movePageToWorkspace,
-  toggleFavorite,
+  toggleStarred,
   trashPage,
 } = await import('@/lib/db/pages')
 const { createWorkspace } = await import('@/lib/db/workspaces')
@@ -123,10 +123,10 @@ describe('auto-deleting untouched new notes', () => {
     assert.ok(await db.pages.get(id))
   })
 
-  it('keeps a blank page that was favourited', async () => {
+  it('keeps a blank page that was starred', async () => {
     const db = await freshDb()
     const id = await createPage()
-    await toggleFavorite(id)
+    await toggleStarred(id)
 
     assert.deepEqual(await discardUntouchedPages(null), [])
     assert.ok(await db.pages.get(id))

@@ -13,7 +13,7 @@ const {
   discardUntouchedPages,
   movePage,
   setPageLocked,
-  toggleFavorite,
+  toggleStarred,
   trashPage,
 } = await import('@/lib/db/pages')
 const { releaseAll, whenPersisted } = await import('@/lib/db/ydoc')
@@ -59,7 +59,7 @@ describe('locked notes in local db', () => {
     closeDatabase()
   })
 
-  it('blocks trashing and adding subpages while locked, but allows favourites and reordering', async () => {
+  it('blocks trashing and adding subpages while locked, but allows starring and reordering', async () => {
     const db = await freshDb()
     const first = await createPage({ title: 'First' })
     const second = await createPage({ title: 'Second' })
@@ -75,9 +75,9 @@ describe('locked notes in local db', () => {
     // Cannot add a subpage under a locked note.
     await assert.rejects(() => createPage({ parentId: first, title: 'Child' }), /Unlock this note/)
 
-    // Favourites remain allowed.
-    await toggleFavorite(first)
-    assert.equal((await db.pages.get(first))?.isFavorite, 1)
+    // Starring remains allowed.
+    await toggleStarred(first)
+    assert.equal((await db.pages.get(first))?.isStarred, 1)
 
     // Sidebar reordering remains allowed.
     const beforeKey = (await db.pages.get(first))!.sortKey
@@ -159,12 +159,12 @@ describe('locked note sync', () => {
     assert.equal(server.pages.get(pageId)?.is_locked, true)
 
     phone.focus()
-    await toggleFavorite(pageId)
+    await toggleStarred(pageId)
     await phone.sync()
 
     const phoneRow = await phone.page(pageId)
     assert.equal(phoneRow?.isLocked, 1, 'phone should adopt lock state from server')
-    assert.equal(phoneRow?.isFavorite, 1, 'phone should keep its favourite toggle')
+    assert.equal(phoneRow?.isStarred, 1, 'phone should keep its star toggle')
     assert.equal(server.pages.get(pageId)?.is_locked, true, 'phone star push must not unlock the note')
     assert.equal(server.pages.get(pageId)?.is_favorite, true)
   })

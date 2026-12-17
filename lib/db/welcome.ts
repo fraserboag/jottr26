@@ -24,7 +24,7 @@ const WELCOME_BODY: Block[] = [
   },
   null,
   { title: 'The Basics' },
-  'Create pages in the sidebar, pages can be nested as deeply as you like and can be dragged and dropped to arrange. Click the star in the top-right corner of a page to favourite it - favourites appear in their own section in the sidebar.',
+  'Create pages in the sidebar, pages can be nested as deeply as you like and can be dragged and dropped to arrange. Click the star in the top-right corner of a page to star it - starred pages appear in their own section in the sidebar.',
   ...BREAK,
   { title: 'Formatting' },
   'Pages begin as plain text but can be customised in a few key ways:',

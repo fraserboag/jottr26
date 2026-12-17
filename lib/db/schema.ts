@@ -14,10 +14,10 @@ export interface PageRow {
   /** '' means the page sits at the root. */
   parentId: string
   sortKey: string
-  /** Not indexed: the sidebar picks favourites out of the pages it already
-   *  holds. Missing on rows written before favourites came back, which reads
-   *  as not a favourite. */
-  isFavorite?: 0 | 1
+  /** Not indexed: the sidebar picks starred pages out of the pages it already
+   *  holds. Missing on rows written before starring came back, which reads
+   *  as not starred. */
+  isStarred?: 0 | 1
   /** Not indexed: prevents editing, trashing, or adding subpages until
    *  explicitly unlocked. Missing on older rows, which reads as unlocked. */
   isLocked?: 0 | 1
@@ -48,7 +48,7 @@ export interface PageRow {
 }
 
 /** The metadata a device can change and push. */
-export const PAGE_FIELDS = ['title', 'parentId', 'sortKey', 'isFavorite', 'isLocked', 'deletedAt', 'workspaceId', 'workspaceDeletionId'] as const
+export const PAGE_FIELDS = ['title', 'parentId', 'sortKey', 'isStarred', 'isLocked', 'deletedAt', 'workspaceId', 'workspaceDeletionId'] as const
 export type PageField = (typeof PAGE_FIELDS)[number]
 
 export type WorkspaceField = 'name' | 'sortKey'

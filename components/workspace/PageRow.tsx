@@ -4,7 +4,7 @@ import { Icon } from '@/components/ui/Icon'
 import type { PageRow } from '@/lib/db/schema'
 
 /** The part of a sidebar row that opens the page: its icon, where it has one,
- *  and its title. Shared by the page tree and the favourites. */
+ *  and its title. Shared by the page tree and the starred section. */
 export function PageRowButton({
   page,
   isOpen,

@@ -7,9 +7,9 @@ import { buildTree, useDrawnRows, type TreeNode } from '@/lib/db/hooks'
 import { createPage, movePageToWorkspace } from '@/lib/db/pages'
 import {
   toggleExpanded,
-  toggleExpandedFavourite,
+  toggleExpandedStarred,
   useExpanded,
-  useExpandedFavourites,
+  useExpandedStarred,
 } from '@/lib/util/expanded'
 import { raiseKeyboard } from '@/lib/util/keyboard'
 import { SIDEBAR_ARIA_SHORTCUTS, type ShortcutLabels } from '@/lib/util/shortcuts'
@@ -55,15 +55,15 @@ export function Sidebar({
   const selected = active.find((row) => row.id === selectedId)
   const showSpaceBar = active.length > 1
   const expanded = useExpanded()
-  const expandedFavourites = useExpandedFavourites()
+  const expandedStarred = useExpandedStarred()
 
   // Sync rewrites rows' bookkeeping, which the sidebar doesn't draw; kept rows
   // mean the tree isn't rebuilt or redrawn for it.
   const rows = useDrawnRows(pages)
   const tree: TreeNode[] = useMemo(() => buildTree(rows), [rows])
-  // Each favourite with its subpages, taken from the tree so they read the
+  // Each starred page with its subpages, taken from the tree so they read the
   // same in both sections.
-  const favourites: TreeNode[] = useMemo(() => {
+  const starred: TreeNode[] = useMemo(() => {
     const nodes = new Map<string, TreeNode>()
     const walk = (list: TreeNode[]) => {
       for (const node of list) {
@@ -72,7 +72,7 @@ export function Sidebar({
       }
     }
     walk(tree)
-    return rows.filter((page) => page.isFavorite).map((page) => nodes.get(page.id)!)
+    return rows.filter((page) => page.isStarred).map((page) => nodes.get(page.id)!)
   }, [rows, tree])
 
   const panelClass = floating
@@ -151,10 +151,10 @@ export function Sidebar({
           )}
           {error && <p role="alert" className="px-2 py-2 text-danger">{error}</p>}
 
-          {favourites.length > 0 && (
+          {starred.length > 0 && (
             <div className="mt-3">
-              <SectionLabel>Favourites</SectionLabel>
-              <PageTree nodes={favourites} openId={openId} onOpen={onOpen} expanded={expandedFavourites} onToggleExpand={toggleExpandedFavourite} draggable={false} />
+              <SectionLabel>Starred</SectionLabel>
+              <PageTree nodes={starred} openId={openId} onOpen={onOpen} expanded={expandedStarred} onToggleExpand={toggleExpandedStarred} draggable={false} />
             </div>
           )}
         </nav>

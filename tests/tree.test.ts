@@ -19,7 +19,7 @@ const row = (id: string, parentId = ''): PageRow => ({
   title: id,
   parentId,
   sortKey: id,
-  isFavorite: 0,
+  isStarred: 0,
   deletedAt: 0,
   createdAt: 0,
   updatedAt: 0,
@@ -148,7 +148,7 @@ describe('live children', () => {
     try {
       await touch(id, { title: 'one' })
       const first = (await db.pages.get(id))!.updatedAt
-      await touch(id, { isFavorite: 1 })
+      await touch(id, { isStarred: 1 })
       assert.ok((await db.pages.get(id))!.updatedAt > first)
     } finally {
       Date.now = realNow

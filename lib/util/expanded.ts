@@ -5,19 +5,19 @@ import { useSyncExternalStore } from 'react'
 /** Which pages have their subpages showing in the sidebar. Only the sidebar
  *  changes it; nothing done in the editor opens a branch. Remembered per
  *  device in localStorage, as it always has been: which folders are open is a
- *  view preference, not page data. The page tree and the favourites each keep
- *  their own, so opening a page in one doesn't open it in the other. */
+ *  view preference, not page data. The page tree and the starred section each
+ *  keep their own, so opening a page in one doesn't open it in the other. */
 
 const EMPTY: ReadonlySet<string> = new Set()
 
-function createExpandedStore(key: string) {
+function createExpandedStore(key: string, legacyKey?: string) {
   let current: ReadonlySet<string> | null = null
   const listeners = new Set<() => void>()
 
   function snapshot(): ReadonlySet<string> {
     if (!current) {
       try {
-        const raw = localStorage.getItem(key)
+        const raw = localStorage.getItem(key) ?? (legacyKey ? localStorage.getItem(legacyKey) : null)
         current = new Set(raw ? (JSON.parse(raw) as string[]) : [])
       } catch {
         current = new Set()
@@ -53,9 +53,9 @@ function createExpandedStore(key: string) {
 }
 
 const pages = createExpandedStore('jottr.expanded')
-const favourites = createExpandedStore('jottr.expanded.favourites')
+const starred = createExpandedStore('jottr.expanded.starred', 'jottr.expanded.favourites')
 
 export const useExpanded = pages.use
 export const toggleExpanded = pages.toggle
-export const useExpandedFavourites = favourites.use
-export const toggleExpandedFavourite = favourites.toggle
+export const useExpandedStarred = starred.use
+export const toggleExpandedStarred = starred.toggle

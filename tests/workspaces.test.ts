@@ -6,7 +6,7 @@ installBrowserGlobals()
 const { default: Dexie } = await import('dexie')
 
 const { openDatabase, closeDatabase, databaseName } = await import('@/lib/db/dexie')
-const { createPage, restorePage, trashPage, emptyTrash, movePage, movePageToWorkspace, dropRelative, liveChildren, toggleFavorite } = await import('@/lib/db/pages')
+const { createPage, restorePage, trashPage, emptyTrash, movePage, movePageToWorkspace, dropRelative, liveChildren, toggleStarred } = await import('@/lib/db/pages')
 const { createWorkspace, deleteWorkspace, restoreWorkspace, purgeWorkspace, updateWorkspace, reorderWorkspace, workspaceOrder } = await import('@/lib/db/workspaces')
 const { whenPersisted, releaseAll } = await import('@/lib/db/ydoc')
 const { SyncEngine, countPending } = await import('@/lib/sync/engine')
@@ -25,14 +25,18 @@ describe('workspaces', () => {
     const old = {
       id: 'parent', title: 'Personal', parentId: '', sortKey: 'a0', isFavorite: 1,
       deletedAt: 0, createdAt: 1, updatedAt: 2, serverUpdatedAt: 0,
-      dirty: 1, dirtyFields: ['title'], origin: 'local',
+      dirty: 1, dirtyFields: ['title', 'isFavorite'], origin: 'local',
     }
     await legacy.table('pages').bulkAdd([old, { ...old, id: 'child', parentId: 'parent', deletedAt: 3 }])
     legacy.close()
     const db = openDatabase(userId)
     assert.equal(await db.workspaces.count(), 1)
     assert.equal((await db.workspaces.get(userId))?.name, 'Pages')
-    assert.deepEqual(await db.pages.get('parent'), { ...old, workspaceId: userId, workspaceDeletionId: '' })
+    const migrated = { ...old }
+    delete (migrated as { isFavorite?: number }).isFavorite
+    assert.deepEqual(await db.pages.get('parent'), {
+      ...migrated, isStarred: 1, dirtyFields: ['title', 'isStarred'], workspaceId: userId, workspaceDeletionId: '',
+    })
     assert.equal((await db.pages.get('child'))?.parentId, 'parent')
     assert.equal((await db.pages.get('child'))?.deletedAt, 3)
   })
@@ -146,7 +150,7 @@ describe('workspaces', () => {
     assert.ok((await db.workspaces.get(work))!.dirtyFields.includes('sortKey'))
   })
 
-  it('transfers a nested note and its full subtree while preserving Trash, favourites and documents', async () => {
+  it('transfers a nested note and its full subtree while preserving Trash, starred notes and documents', async () => {
     const userId = newId()
     const db = openDatabase(userId)
     const originalParent = await createPage()
@@ -154,7 +158,7 @@ describe('workspaces', () => {
     const child = await createPage({ parentId: root })
     const trashed = await createPage({ parentId: child })
     await trashPage(trashed)
-    await toggleFavorite(root)
+    await toggleStarred(root)
     const work = await createWorkspace('Work')
     const destinationParent = await createPage({ workspaceId: work })
     await whenPersisted()
@@ -164,7 +168,7 @@ describe('workspaces', () => {
     assert.equal((await db.pages.get(root))!.parentId, destinationParent)
     assert.equal((await db.pages.get(child))!.parentId, root)
     assert.ok((await db.pages.get(trashed))!.deletedAt > 0)
-    assert.equal((await db.pages.get(root))!.isFavorite, 1)
+    assert.equal((await db.pages.get(root))!.isStarred, 1)
     assert.deepEqual(await db.docStates.get(root), document)
     assert.equal((await db.pages.get(originalParent))!.workspaceId, userId)
     await movePageToWorkspace(root, work, child)
@@ -210,7 +214,7 @@ describe('workspaces', () => {
     const root = await createPage({ workspaceId: work })
     const child = await createPage({ parentId: root })
     const earlier = await createPage({ parentId: root })
-    await toggleFavorite(root)
+    await toggleStarred(root)
     await trashPage(earlier)
     const previousDeletion = (await db.pages.get(earlier))!.deletedAt
     await whenPersisted()
@@ -222,7 +226,7 @@ describe('workspaces', () => {
     await assert.rejects(createPage({ workspaceId: work }), /no longer available/)
     await restoreWorkspace(work)
     assert.equal((await db.pages.get(root))!.deletedAt, 0)
-    assert.equal((await db.pages.get(root))!.isFavorite, 1)
+    assert.equal((await db.pages.get(root))!.isStarred, 1)
     assert.equal((await db.pages.get(child))!.parentId, root)
     assert.equal((await db.pages.get(earlier))!.deletedAt, previousDeletion)
   })

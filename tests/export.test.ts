@@ -23,7 +23,7 @@ const row = (id: string, title: string, parentId = '', sortKey = id, workspaceId
   title,
   parentId,
   sortKey,
-  isFavorite: 0,
+  isStarred: 0,
   deletedAt: 0,
   createdAt: 0,
   updatedAt: 0,

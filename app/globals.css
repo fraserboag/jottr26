@@ -46,7 +46,7 @@
   --ok: #2f9e44;
   --warn: #d97706;
   --danger: #e03131;
-  /* A starred page. Paler than --warn, so a favourite reads as marked rather
+  /* A starred page. Paler than --warn, so a starred note reads as marked rather
      than as a warning. */
   --star: #f6d365;
 

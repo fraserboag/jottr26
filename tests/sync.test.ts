@@ -9,7 +9,7 @@ const { openDatabase, closeDatabase, activeDatabase, eraseDatabase, databaseName
   await import('@/lib/db/dexie')
 const { META_PAGES_CURSOR } = await import('@/lib/db/schema')
 const { default: Dexie } = await import('dexie')
-const { createPage, trashPage, restorePage, deleteForever, emptyTrash, movePage, refreshDerived, toggleFavorite } =
+const { createPage, trashPage, restorePage, deleteForever, emptyTrash, movePage, refreshDerived, toggleStarred } =
   await import('@/lib/db/pages')
 const { openDoc, releaseAll, readTitle, readPlainText, onLocalEdit, whenPersisted, patchDocState, DOC_FIELD } =
   await import('@/lib/db/ydoc')
@@ -295,7 +295,7 @@ describe('local-first sync', () => {
     await laptop.sync()
 
     // A change to the row alone: no document goes with it to stamp it again.
-    await toggleFavorite(id)
+    await toggleStarred(id)
     await laptop.sync()
 
     const db = activeDatabase()!
@@ -312,7 +312,7 @@ describe('local-first sync', () => {
       db.pages.hook('creating').unsubscribe(count)
     }
     assert.equal(writes, 0)
-    assert.equal((await laptop.page(id))?.isFavorite, 1)
+    assert.equal((await laptop.page(id))?.isStarred, 1)
   })
 
   it('reports a typed-but-unsynced page as pending rather than synced', async () => {
@@ -440,7 +440,7 @@ describe('local-first sync', () => {
     }
   })
 
-  it('keeps a favourite starred on one device while another renames the page', async () => {
+  it('keeps a page starred on one device while another renames the page', async () => {
     await laptop.focus()
     const id = await createPage()
     await laptop.setTitle(id, 'Starred')
@@ -450,11 +450,11 @@ describe('local-first sync', () => {
     await phone.setTitle(id, ' and renamed')
 
     await laptop.focus()
-    await toggleFavorite(id)
+    await toggleStarred(id)
     await laptop.sync()
 
     await phone.sync()
-    assert.equal((await phone.page(id))?.isFavorite, 1, 'the phone should see the star')
+    assert.equal((await phone.page(id))?.isStarred, 1, 'the phone should see the star')
     assert.equal(server.pages.get(id)?.is_favorite, true, "the phone's rename must not unstar it")
     assert.match(server.pages.get(id)?.title ?? '', /renamed/)
   })

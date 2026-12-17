@@ -34,11 +34,11 @@ export function openDatabase(userId: string): JottrDB {
   }
 
   const db = new Dexie(databaseName(userId)) as JottrDB
-  // v2 dropped the `isFavorite` index when favourites were removed. An index
+  // v2 dropped the `isFavorite` index when starring was removed. An index
   // can only be removed by a version bump — declaring the new shape under v1
-  // would throw against a database already on disk. Favourites are back, but
-  // as a plain field: the sidebar filters the pages it already has, so they
-  // need no index and no bump.
+  // would throw against a database already on disk. Starring is back, but
+  // as a plain field: the sidebar filters the pages it already has, so it
+  // needs no index and no bump.
   db.version(2).stores({
     pages: 'id, parentId, dirty, updatedAt, deletedAt, [deletedAt+parentId]',
     docStates: 'pageId, dirty',
@@ -64,6 +64,18 @@ export function openDatabase(userId: string): JottrDB {
       delete workspace.color
       workspace.dirtyFields = workspace.dirtyFields.filter((field: string) => field !== 'color')
       if (workspace.serverUpdatedAt && workspace.dirtyFields.length === 0) workspace.dirty = 0
+    })
+  })
+  // Rename `isFavorite` to `isStarred` on existing rows and pending field lists.
+  db.version(5).stores({}).upgrade(async (transaction) => {
+    await transaction.table('pages').toCollection().modify((page) => {
+      if ('isFavorite' in page) {
+        if (page.isStarred === undefined) page.isStarred = page.isFavorite
+        delete page.isFavorite
+      }
+      if (Array.isArray(page.dirtyFields) && page.dirtyFields.includes('isFavorite')) {
+        page.dirtyFields = [...new Set(page.dirtyFields.map((field: string) => (field === 'isFavorite' ? 'isStarred' : field)))]
+      }
     })
   })
   db.on('populate', async (transaction) => {
